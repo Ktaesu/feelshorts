@@ -1,0 +1,552 @@
+<title>필쇼츠 프로토타입</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: phone mock on the left, presenter guide + live signal log on the right; stacks on narrow screens */
+:root{
+  --bg:#eef0f6; --fg:#1d2233; --muted:#5d647a; --panel:#ffffff; --line:#d9dce8; --accent:#3f6fd8; --accent-soft:#e3eafb;
+  --app-bg:#10131d; --app-fg:#f2f3f8; --app-muted:#a3a9bd; --app-card:#1b2030; --app-line:#2b3146; --mint:#86dcc6; --lav:#b9a8ff; --warn:#ffb3a1;
+  --font-display:"Gowun Dodum","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b0d14;--fg:#e8eaf2;--muted:#9aa1b6;--panel:#151926;--line:#262c3f;--accent:#8fb0ff;--accent-soft:#1c2540;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0d14;--fg:#e8eaf2;--muted:#9aa1b6;--panel:#151926;--line:#262c3f;--accent:#8fb0ff;--accent-soft:#1c2540;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.55}
+.page{display:grid;grid-template-columns:auto minmax(0,420px);gap:40px;justify-content:center;align-items:start;padding-block:32px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);justify-items:center;gap:28px;padding-block:16px 40px}}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+
+/* ---------- phone ---------- */
+.phone{width:min(390px,100%);height:min(800px,calc(100vh - 64px));min-height:640px;background:#05060a;border-radius:46px;padding:10px;box-shadow:0 30px 60px -20px rgba(20,25,50,.45)}
+.screen{position:relative;height:100%;border-radius:36px;overflow:hidden;background:var(--app-bg);color:var(--app-fg);user-select:none;-webkit-user-select:none}
+.status{position:absolute;top:0;left:0;right:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:700;z-index:30;pointer-events:none;font-variant-numeric:tabular-nums}
+.status .brand{font-family:var(--font-display);font-weight:400;font-size:15px;letter-spacing:.02em}
+.stage{position:absolute;inset:0 0 64px 0;overflow:hidden;touch-action:none}
+.slide{position:absolute;inset:0;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.slide{transition:none}.blob{animation:none!important}}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:grid;grid-template-columns:repeat(3,1fr);background:var(--app-bg);border-top:1px solid var(--app-line);z-index:25}
+.nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--app-muted)}
+.nav button[aria-current="page"]{color:var(--app-fg)}
+.nav svg{width:22px;height:22px}
+
+/* video slide */
+.video{position:absolute;inset:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55;animation:drift 9s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,-40px) scale(1.15)}}
+.caption{position:absolute;left:24px;right:72px;top:40%;transform:translateY(-50%);font-family:var(--font-display);font-size:27px;line-height:1.4;text-wrap:balance;text-shadow:0 2px 12px rgba(0,0,0,.35);transition:opacity .3s}
+.meta{position:absolute;left:18px;right:78px;bottom:22px;display:flex;flex-direction:column;gap:6px}
+.meta .creator{font-weight:700;font-size:14px}
+.meta .title{font-size:14px;color:rgba(255,255,255,.88)}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);letter-spacing:.02em}
+.chip.ai{background:rgba(134,220,198,.18);border-color:rgba(134,220,198,.5);color:var(--mint)}
+.rail{position:absolute;right:10px;bottom:30px;display:flex;flex-direction:column;gap:18px;align-items:center}
+.rail button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#fff}
+.rail .ic{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.32);display:grid;place-items:center;transition:background .2s,transform .15s}
+.rail button:active .ic{transform:scale(.92)}
+.rail button.on .ic{background:var(--mint);color:#10251f}
+.rail svg{width:22px;height:22px}
+.progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.15)}
+.progress i{display:block;height:100%;width:0;background:#fff}
+.flowbar{position:absolute;top:46px;left:16px;right:16px;display:flex;gap:6px;z-index:5}
+.flowbar span{flex:1;font-size:11px;text-align:center;padding:4px 0;border-radius:999px;background:rgba(0,0,0,.3);color:rgba(255,255,255,.6)}
+.flowbar span.now{background:rgba(255,255,255,.92);color:#151a28;font-weight:700}
+.flowbar span.done{color:#fff}
+.hint{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:12px;color:rgba(255,255,255,.7);animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+
+/* card slides (AI check-in etc) */
+.card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:0 28px;background:radial-gradient(120% 80% at 50% 0%,#232a44 0%,var(--app-bg) 70%)}
+.card .who{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mint);letter-spacing:.04em}
+.card .who i{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.card h2{font-family:var(--font-display);font-weight:400;font-size:26px;line-height:1.4;margin:0;text-wrap:balance}
+.card p{margin:0;color:var(--app-muted);font-size:14px}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btn{border:0;border-radius:14px;padding:14px 16px;font-size:15px;font-weight:500;background:var(--app-card);border:1px solid var(--app-line);text-align:left}
+.btn.primary{background:var(--mint);color:#0f2a23;border-color:transparent;text-align:center;font-weight:700}
+.btn.ghost{background:none;text-align:center;color:var(--app-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--app-line);background:var(--app-card);border-radius:999px;padding:9px 14px;font-size:14px}
+.faces{display:flex;justify-content:space-between;gap:6px}
+.faces button{flex:1;border:1px solid var(--app-line);background:var(--app-card);border-radius:14px;padding:10px 0;font-size:26px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.faces button small{font-size:10px;color:var(--app-muted)}
+.crisis{border:1px solid rgba(255,179,161,.45);background:rgba(255,179,161,.08);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.crisis b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--warn);user-select:text;-webkit-user-select:text}
+
+/* mood FAB */
+.fab{position:absolute;right:14px;bottom:78px;z-index:20;border:0;border-radius:999px;padding:10px 16px 10px 12px;background:rgba(255,255,255,.95);color:#151a28;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.fab .dot{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--mint),var(--lav),#ffd59a,var(--mint))}
+
+/* sheets */
+.scrim{position:absolute;inset:0;background:rgba(5,7,12,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;background:var(--app-card);border-radius:24px 24px 0 0;padding:10px 20px 24px;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;gap:14px;max-height:88%;overflow:auto}
+.sheet.show{transform:none}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--app-line);align-self:center}
+.sheet h3{margin:0;font-family:var(--font-display);font-weight:400;font-size:21px}
+.moods{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.moods button{border:1px solid var(--app-line);background:var(--app-bg);border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left}
+.moods button span{font-size:22px}
+.moods button:last-child:nth-child(odd){grid-column:span 2}
+.say{display:flex;gap:8px}
+.say input{flex:1;min-width:0;border:1px solid var(--app-line);background:var(--app-bg);color:var(--app-fg);border-radius:12px;padding:12px;font:inherit;font-size:14px}
+.say button{border:0;border-radius:12px;padding:0 16px;background:var(--mint);color:#0f2a23;font-weight:700}
+.small{font-size:12px;color:var(--app-muted)}
+.ai-msg{display:flex;flex-direction:column;gap:14px;padding:8px 0}
+.ai-msg .bubble{font-family:var(--font-display);font-size:20px;line-height:1.5}
+.check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--app-muted)}
+.check input{width:18px;height:18px;accent-color:var(--mint)}
+.oauth{display:flex;flex-direction:column;gap:8px}
+.oauth button{border:0;border-radius:12px;padding:13px;font-weight:700;font-size:14px}
+.oauth .g{background:#fff;color:#1f1f1f}
+.oauth .k{background:#fee500;color:#191600}
+.oauth button:disabled{opacity:.4;cursor:not-allowed}
+
+/* tabs: library & records */
+.tab{position:absolute;inset:40px 0 64px 0;overflow:auto;padding:12px 18px 24px;display:flex;flex-direction:column;gap:16px}
+.tab h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:24px}
+.empty{border:1px dashed var(--app-line);border-radius:16px;padding:24px 18px;text-align:center;color:var(--app-muted);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.thumb{border-radius:14px;aspect-ratio:9/13;max-width:100%;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:12px;position:relative;overflow:hidden;border:0;text-align:left;color:#fff}
+.thumb b{font-size:13px;line-height:1.35;position:relative}
+.thumb .chip{position:relative;align-self:flex-start}
+.box{background:var(--app-card);border:1px solid var(--app-line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.box h4{margin:0;font-size:13px;font-weight:500;color:var(--app-muted)}
+.week{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;text-align:center;font-size:11px;color:var(--app-muted)}
+.week .d{display:flex;flex-direction:column;align-items:center;gap:4px}
+.week .d span{font-size:22px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:72px 1fr 22px;gap:8px;align-items:center;font-size:12px}
+.bar .t{height:10px;border-radius:5px;background:var(--app-line);overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--lav);border-radius:5px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--app-muted)}
+.delta{display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}
+.delta b{font-size:30px;font-family:var(--font-display);font-weight:400}
+.delta .arrow{color:var(--mint);font-size:18px}
+.sample{font-size:11px;color:var(--app-muted);border:1px solid var(--app-line);border-radius:999px;padding:2px 8px;align-self:flex-start}
+
+.toast{position:absolute;left:50%;top:52px;transform:translate(-50%,-20px);background:rgba(255,255,255,.95);color:#151a28;font-size:13px;font-weight:500;padding:9px 14px;border-radius:999px;z-index:60;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.goodnight{position:absolute;inset:0;z-index:70;background:#05060b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px}
+.goodnight h2{font-family:var(--font-display);font-weight:400;font-size:26px;margin:0}
+.goodnight p{color:var(--app-muted);margin:0}
+
+/* ---------- presenter panel ---------- */
+.panel{display:flex;flex-direction:column;gap:18px;width:100%;min-width:0}
+.panel h1{font-family:var(--font-display);font-weight:400;font-size:32px;margin:0;line-height:1.25;text-wrap:balance}
+.panel .lead{margin:0;color:var(--muted)}
+.pbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.pbox h2{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.steps b{font-weight:700}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px}
+.ctrls button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px}
+.ctrls button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;font-size:13px}
+.log li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;padding:6px 8px;border-radius:8px;background:var(--bg)}
+.log .k{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.log .k.skip{background:#fde2dc;color:#8a2c17}
+.log .k.done{background:#d7f3ea;color:#145c48}
+.log .k.mid{background:var(--accent-soft);color:var(--accent)}
+.log .k.ai{background:#ece6ff;color:#4b3aa8}
+.stats{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.stats span{border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.note{font-size:12px;color:var(--muted);margin:0}
+</style>
+
+<div class="page">
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="status"><span class="brand">필쇼츠</span><span id="clock">14:20</span></div>
+      <div class="stage" id="stage" tabindex="0" aria-label="쇼츠 피드. 위아래로 넘기세요"></div>
+      <div class="tab" id="tab-lib" hidden></div>
+      <div class="tab" id="tab-rec" hidden></div>
+      <button class="fab" id="fab" aria-label="지금 기분 고르기"><span class="dot"></span>지금 기분</button>
+      <nav class="nav" aria-label="하단 메뉴">
+        <button data-tab="feed" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg>피드</button>
+        <button data-tab="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12v17l-6-4-6 4z"/></svg>보관함</button>
+        <button data-tab="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>마음 기록</button>
+      </nav>
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h1>필쇼츠: 지금 마음에 맞는 쇼츠</h1>
+    <p class="lead">입력은 거의 없이, 보는 행동만으로 기분을 알아채는 쇼츠 앱의 클릭 프로토타입이에요. 영상은 실제 유튜브 대신 가짜 화면으로 대체했어요.</p>
+    <div class="pbox">
+      <h2>시연 순서</h2>
+      <ol class="steps">
+        <li><b>피드 넘기기</b>: 휠, 방향키, 드래그로 넘겨요. 2초 안에 넘기면 “건너뜀”, 끝까지 보면 “끝까지 봄” 신호가 쌓여요.</li>
+        <li><b>AI 체크인</b>: 위로·공감 영상을 끝까지 보거나 여러 개를 건너뛰면 AI가 먼저 기분을 물어봐요.</li>
+        <li><b>지금 기분</b> 버튼: 원탭으로 고르거나 “오늘 면접 떨어졌어”처럼 직접 말해요.</li>
+        <li><b>공감 → 위로 → 회복</b> 흐름을 다 보면 기분 체크와 작은 행동 제안이 나와요.</li>
+        <li><b>새벽 모드</b>를 켜면 3개 뒤 “이제 쉬어도 괜찮아요”로 무한 스크롤을 멈춰요.</li>
+        <li>저장을 누르면 그때 로그인을 요청해요(게스트로 시작).</li>
+      </ol>
+    </div>
+    <div class="pbox">
+      <h2>시연 컨트롤</h2>
+      <div class="ctrls">
+        <button id="c-night" aria-pressed="false">새벽 2시로 바꾸기</button>
+        <button id="c-checkin">AI 체크인 바로 띄우기</button>
+        <button id="c-crisis">위기 표현 입력 예시</button>
+        <button id="c-reset">처음부터 다시</button>
+      </div>
+      <p class="note">위기 표현이 감지되면 영상 대신 상담 창구를 먼저 안내해요. 이 프로토타입은 키워드로 AI 분석을 흉내 내요.</p>
+    </div>
+    <div class="pbox">
+      <h2>감지된 신호 (실시간)</h2>
+      <div class="stats" id="stats"></div>
+      <ul class="log" id="log"><li><span class="k mid">대기</span><span>피드를 넘기면 여기에 신호가 기록돼요.</span></li></ul>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+const TAG = {empathy:'공감', comfort:'위로', rest:'휴식', laugh:'웃음', motivation:'동기부여'};
+const POOL = [
+ {id:1,tag:'empathy',title:'괜찮은 척 안 해도 돼',creator:'@밤산책라디오',dur:7,c:['#3b3f7a','#7a5c9e'],lines:['오늘도 괜찮은 척했나요','웃고 있었지만','사실은 좀 힘들었죠','그 마음, 알아요']},
+ {id:2,tag:'empathy',title:'아무도 몰라주는 하루',creator:'@마음우체국',dur:7,c:['#2f4a6d','#5f7fa8'],lines:['열심히 했는데','아무도 몰라줄 때가 있어요','그래도 나는 알아요','오늘 정말 애썼다는 거']},
+ {id:3,tag:'empathy',sub:'관계',title:'걱정이 많은 건 사랑이 많아서',creator:'@오늘의문장',dur:8,c:['#5a3d5c','#a0698a'],lines:['엄마 목소리에 힘이 없을 때','연락이 늦는 그 사람','걱정이 멈추지 않는 건','그만큼 아끼기 때문이에요']},
+ {id:4,tag:'comfort',title:'울어도 괜찮아, 진짜로',creator:'@토닥토닥',dur:7,c:['#27566b','#4f97a8'],lines:['눈물은 약한 게 아니에요','마음이 넘치는 거예요','실컷 울고 나면','조금 가벼워질 거예요']},
+ {id:5,tag:'comfort',title:'너는 생각보다 잘하고 있어',creator:'@작은응원단',dur:7,c:['#2d5e55','#62a58f'],lines:['남이랑 비교하지 마요','어제의 나보다','한 걸음만 나아가도','충분히 잘한 거예요']},
+ {id:6,tag:'comfort',sub:'번아웃',title:'번아웃은 게으름이 아니에요',creator:'@쉼연구소',dur:8,c:['#4a4466','#8a7fb5'],lines:['너무 오래 달려서','몸이 멈춰 선 거예요','쉬는 것도','다시 가기 위한 일이에요']},
+ {id:7,tag:'rest',title:'빗소리 30초',creator:'@소리정원',dur:6,c:['#1f3b4d','#3e6a7d'],lines:['(창밖에 비가 내려요)','아무 생각 하지 말고','숨을 천천히','들이쉬고, 내쉬고']},
+ {id:8,tag:'rest',title:'4초 호흡법 따라하기',creator:'@숨한번',dur:7,c:['#21504a','#3f8c7e'],lines:['4초 들이쉬고','4초 멈추고','4초 내쉬어요','한 번 더 해볼까요']},
+ {id:9,tag:'laugh',title:'고양이가 택배 상자를 만났을 때',creator:'@냥펀치',dur:6,c:['#8a5a2b','#d39b4f'],lines:['상자 발견','일단 들어감','안 나옴','주인 포기함']},
+ {id:10,tag:'laugh',title:'강아지의 산책 거부 연기',creator:'@멍뭉극장',dur:6,c:['#7a4a3a','#c98468'],lines:['산책 가자~','(갑자기 바닥에 녹아내림)','“간식 있는데?”','(즉시 부활)']},
+ {id:11,tag:'motivation',sub:'공부',title:'딱 5분만 해보자',creator:'@공부자극소',dur:7,c:['#6b2f3a','#b5546a'],lines:['하기 싫은 건 당연해','5분만 앉아보자','시작하면','생각보다 계속하게 돼']},
+ {id:12,tag:'motivation',sub:'공부',title:'시험 D-30, 지금 해야 하는 것',creator:'@합격노트',dur:7,c:['#3a2f6b','#6f5bb5'],lines:['30일이면 충분해','오늘 할 건 딱 하나','어제 틀린 문제 다시 보기','그게 합격의 시작']},
+ {id:13,tag:'motivation',sub:'공부',title:'1년 전의 나에게',creator:'@합격수기',dur:8,c:['#2f3f6b','#5b78b5'],lines:['매일 떨어질까 무서웠어','그래도 매일 펼쳤어','그게 전부였어','너도 할 수 있어']},
+ {id:14,tag:'motivation',title:'작은 일 하나만 끝내기',creator:'@루틴메이커',dur:6,c:['#5e5a2a','#a59d4c'],lines:['이불 개기','물 한 잔','그거면 오늘은','시작된 거예요']},
+ {id:15,tag:'laugh',title:'아기 오리 일렬 행진',creator:'@동물일기',dur:6,c:['#6b6a2a','#c4b84e'],lines:['삑','삑삑','(한 마리 뒤처짐)','(전력 질주)']},
+ {id:16,tag:'rest',title:'노을 지는 바다 15초',creator:'@풍경한컷',dur:7,c:['#6b3d3a','#d08a5c'],lines:['오늘 하루 수고했어요','파도 소리 들으면서','잠깐만','쉬어가요']}
+];
+const byId = id => POOL.find(v=>v.id===id);
+const MOODS = {
+  cry:{emoji:'😢',label:'울고 싶어',flow:[1,4,7],stages:['공감','위로','회복'],base:1,msg:'울고 싶을 땐 울어도 괜찮아요. 먼저 마음을 알아주는 영상부터 볼게요.',act:'세수하고 물 한 잔 마시기'},
+  down:{emoji:'😞',label:'우울해',flow:[2,5,9],stages:['공감','위로','회복'],base:1,msg:'오늘 마음이 무거웠군요. 천천히, 조금씩 가벼워져 봐요.',act:'창문 열고 숨 크게 세 번 쉬기'},
+  study:{emoji:'🔥',label:'공부 자극',flow:[11,12,13],stages:['시작','집중','실천'],base:3,msg:'시작이 제일 어려워요. 딱 3개만 보고 책 펴볼까요?',act:'책 펴고 타이머 5분 맞추기'},
+  worry:{emoji:'💭',label:'누군가 걱정돼',flow:[3,5,16],stages:['공감','위로','회복'],base:2,msg:'소중한 사람을 걱정하는 마음도 사랑이에요. 잠깐 내 마음도 돌봐요.',act:'그 사람에게 “밥은 먹었어?” 한 줄 보내기'},
+  burnout:{emoji:'🔋',label:'번아웃',flow:[2,6,8,14],stages:['공감','위로','휴식','회복'],base:2,msg:'많이 지쳤죠. 오늘은 잘하지 않아도 돼요. 쉬어가는 영상으로 시작할게요.',act:'오늘 할 일 중 하나 지우기'}
+};
+const FACES = [['😣','힘듦'],['😕','별로'],['😐','그냥'],['🙂','괜찮아'],['😊','좋아']];
+const SAMPLE = [{day:'월',mood:'burnout',before:2,after:3},{day:'화',mood:'study',before:3,after:4},{day:'수',mood:'down',before:1,after:3},{day:'목',mood:'burnout',before:2,after:2},{day:'금',mood:'worry',before:2,after:4}];
+
+const $ = s => document.querySelector(s);
+const stage=$('#stage'), sheet=$('#sheet'), scrim=$('#scrim'), toastEl=$('#toast'), logEl=$('#log');
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let S;
+function initState(){
+  S = {queue:[], i:0, startedAt:0, completed:false, raf:0, flow:null, night:false, nightCount:0, nightStopShown:false, nightAllow:0,
+       loggedIn:false, pendingSave:null, saved:[], helped:new Set(), records:[], signals:0, tagStats:{empathy:0,comfort:0,rest:0,laugh:0,motivation:0},
+       completes:{}, skips:0, checkinShown:false, profileAsked:false, recent:[], animating:false, tab:'feed'};
+  S.queue = [9,1,11,5,15,2,7,12].map(id=>({type:'video',v:byId(id)}));
+}
+
+/* ---------- feed rendering ---------- */
+function slideHTML(item){
+  if(item.type==='video'){
+    const v=item.v, f=item.flow;
+    let flowbar='';
+    if(f){ flowbar='<div class="flowbar">'+f.stages.map((s,k)=>`<span class="${k<f.step?'done':k===f.step?'now':''}">${s}</span>`).join('')+'</div>'; }
+    const saved=S.saved.includes(v.id), helped=S.helped.has(v.id);
+    return `<div class="video" style="background:linear-gradient(160deg,${v.c[0]},${v.c[1]})">
+      <div class="blob" style="width:260px;height:260px;background:${v.c[1]};top:-40px;left:-60px"></div>
+      <div class="blob" style="width:220px;height:220px;background:${v.c[0]};bottom:60px;right:-70px;animation-delay:-4s"></div>
+      ${flowbar}
+      <div class="caption" data-cap>${esc(v.lines[0])}</div>
+      <div class="meta"><div class="creator">${esc(v.creator)}</div><div class="title">${esc(v.title)}</div>
+        <div class="tags"><span class="chip ai">AI 태그 · ${TAG[v.tag]}</span>${v.sub?`<span class="chip">${esc(v.sub)}</span>`:''}</div></div>
+      <div class="rail">
+        <button data-act="helped" class="${helped?'on':''}" aria-pressed="${helped}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V11"/><path d="M12 13c0-4 3-7 8-7 0 5-3 8-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 6 7 5.5z"/></svg></span>도움됐어</button>
+        <button data-act="save" class="${saved?'on':''}" aria-pressed="${saved}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span>저장</button>
+        <button data-act="share"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"/></svg></span>보내기</button>
+      </div>
+      ${S.i===0&&!S.signals?'<div class="hint">위로 넘겨보세요 ↑</div>':''}
+      <div class="progress"><i data-prog></i></div></div>`;
+  }
+  return `<div class="card">${item.html}</div>`;
+}
+function render(dir){
+  cancelAnimationFrame(S.raf);
+  const item=S.queue[S.i];
+  const el=document.createElement('div'); el.className='slide'; el.innerHTML=slideHTML(item);
+  const old=stage.querySelector('.slide:not(.leaving)');
+  if(old && dir){
+    el.style.transform=`translateY(${dir>0?100:-100}%)`;
+    stage.appendChild(el); old.classList.add('leaving');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.transform='translateY(0)'; old.style.transform=`translateY(${dir>0?-100:100}%)`; }));
+    S.animating=true; setTimeout(()=>{old.remove(); S.animating=false;},400);
+  } else { stage.innerHTML=''; stage.appendChild(el); }
+  if(item.type==='video'){ S.startedAt=performance.now(); S.completed=false; tick(el, item.v); }
+  if(item.onShow) item.onShow(el);
+}
+function tick(el, v){
+  const cap=el.querySelector('[data-cap]'), prog=el.querySelector('[data-prog]');
+  let lastLine=0;
+  const loop=()=>{
+    const t=(performance.now()-S.startedAt)/1000, d=v.dur;
+    if(t>=d) S.completed=true;
+    const p=(t%d)/d; prog.style.width=(p*100)+'%';
+    const li=Math.min(v.lines.length-1, Math.floor(p*v.lines.length));
+    if(li!==lastLine){ lastLine=li; cap.style.opacity=0; setTimeout(()=>{cap.textContent=v.lines[li]; cap.style.opacity=1;},150); }
+    S.raf=requestAnimationFrame(loop);
+  };
+  S.raf=requestAnimationFrame(loop);
+}
+
+/* ---------- signals & logic ---------- */
+function evaluateCurrent(){
+  const item=S.queue[S.i]; if(!item||item.type!=='video'||item.logged) return;
+  item.logged=true;
+  const v=item.v, t=(performance.now()-S.startedAt)/1000;
+  let kind,label,delta;
+  if(S.completed || t>=v.dur){kind='done';label='끝까지 봄';delta=2; S.completes[v.tag]=(S.completes[v.tag]||0)+1; if(v.sub==='공부') S.completes.study=(S.completes.study||0)+1;}
+  else if(t<2){kind='skip';label='건너뜀';delta=-1; S.skips++;}
+  else {kind='mid';label=`${t.toFixed(1)}초 시청`;delta=0.5;}
+  S.tagStats[v.tag]+=delta; S.signals++;
+  if(S.night) S.nightCount++;
+  log(kind,label,`${v.title} · ${TAG[v.tag]} ${delta>0?'+':''}${delta}`);
+}
+function pickNext(){
+  const weights=POOL.filter(v=>!S.recent.includes(v.id)).map(v=>({v,w:Math.max(.3,1+S.tagStats[v.tag]*.5)*(S.night&&(v.tag==='rest'||v.tag==='comfort')?2:1)}));
+  let r=Math.random()*weights.reduce((a,b)=>a+b.w,0);
+  for(const x of weights){ r-=x.w; if(r<=0) return x.v; }
+  return weights[0].v;
+}
+function insertNext(item){ S.queue.splice(S.i+1,0,item); }
+function maybeInsertCards(){
+  if(S.flow) return;
+  const next=S.queue[S.i+1];
+  if(next && next.type==='card') return;
+  if(S.night && S.nightCount>=3 && !S.nightStopShown && S.nightAllow<=0){ S.nightStopShown=true; insertNext(nightStopCard()); return; }
+  if(S.nightAllow>0){ S.nightAllow--; if(S.nightAllow===0){ S.nightStopShown=false; S.nightCount=3; } }
+  const soft=(S.completes.comfort||0)+(S.completes.empathy||0);
+  if(!S.checkinShown && S.signals>=4 && (soft>=2 || S.skips>=3 || S.night)){ S.checkinShown=true; insertNext(checkinCard()); log('ai','AI 판단', soft>=2?'위로·공감 영상을 끝까지 봄 → 지친 상태 추정':S.night?'늦은 시간 시청 → 피곤함 추정':'연속 건너뜀 → 지금 피드가 안 맞음'); return; }
+  if(!S.profileAsked && (S.completes.study||0)>=2){ S.profileAsked=true; insertNext(profileCard()); log('ai','AI 판단','공부 영상 2개 완주 → 상황 질문'); }
+}
+function go(dir){
+  if(S.animating || S.tab!=='feed' || sheet.classList.contains('show')) return;
+  if(dir>0){
+    evaluateCurrent();
+    maybeInsertCards();
+    if(S.i+1>=S.queue.length){ const v=pickNext(); S.queue.push({type:'video',v}); }
+    S.i++;
+    const it=S.queue[S.i]; if(it.type==='video'){ S.recent.push(it.v.id); if(S.recent.length>5) S.recent.shift(); }
+    if(S.flow && !it.flow && it.type==='video') S.flow=null;
+  } else {
+    if(S.i===0) return; S.i--;
+  }
+  updateStats(); render(dir);
+}
+
+/* ---------- cards ---------- */
+function checkinCard(){
+  const q = S.night ? '늦은 시간까지 계시네요.<br>오늘 많이 지치셨어요?' : '위로되는 영상을 오래 보시네요.<br>요즘 좀 지치셨어요?';
+  return {type:'card', html:`<div class="who"><i></i>필쇼츠 AI</div><h2>${q}</h2><p>대답하면 지금 마음에 맞는 영상으로 바꿔 드릴게요.</p>
+    <div class="btns"><button class="btn primary" data-c="yes">응, 좀 지쳤어</button><button class="btn" data-c="pick">다른 기분이야</button><button class="btn ghost" data-c="no">아니, 괜찮아</button></div>`,
+    onShow(el){ el.querySelector('[data-c=yes]').onclick=()=>startFlow('burnout'); el.querySelector('[data-c=pick]').onclick=openMoodSheet; el.querySelector('[data-c=no]').onclick=()=>{toast('알겠어요. 편하게 보세요'); go(1);}; }};
+}
+function profileCard(){
+  return {type:'card', html:`<div class="who"><i></i>필쇼츠 AI</div><h2>공부 영상을 끝까지 보셨네요.<br>혹시 시험 준비 중이세요?</h2><p>한 번만 물어볼게요. 답하면 추천이 더 정확해져요.</p>
+    <div class="chips">${['수능','자격증','공무원','취업 준비','그냥 공부'].map(x=>`<button data-p="${x}">${x}</button>`).join('')}</div><button class="btn ghost" data-p="">건너뛰기</button>`,
+    onShow(el){ el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; if(p){S.tagStats.motivation+=3; toast(`${p} 준비에 맞는 영상을 더 보여드릴게요`); log('ai','프로필',`상황: ${p} (입력 1회)`);} go(1); }); }};
+}
+function nightStopCard(){
+  return {type:'card', html:`<div class="who"><i></i>필쇼츠 AI</div><h2>벌써 새벽 2시예요.<br>이제 쉬어도 괜찮아요.</h2><p>필쇼츠는 밤에는 무한 스크롤을 멈춰요. 내일의 나를 위해 오늘은 여기까지 어때요?</p>
+    <div class="btns"><button class="btn primary" data-n="sleep">잘게요</button><button class="btn ghost" data-n="more">3개만 더 볼게요</button></div>`,
+    onShow(el){ el.querySelector('[data-n=sleep]').onclick=goodnight; el.querySelector('[data-n=more]').onclick=()=>{S.nightAllow=3; toast('3개 뒤에 다시 알려드릴게요'); go(1);}; }};
+}
+function flowEndCard(mood){
+  const m=MOODS[mood];
+  return {type:'card', html:`<div class="who"><i></i>필쇼츠 AI</div><h2>다 보셨어요.<br>지금 기분은 어때요?</h2>
+    <div class="faces">${FACES.map((f,k)=>`<button data-f="${k+1}"><span>${f[0]}</span><small>${f[1]}</small></button>`).join('')}</div><div data-after></div>`,
+    onShow(el){
+      el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+        const after=+b.dataset.f; S.records.push({day:'오늘',mood,before:m.base,after});
+        log('ai','기분 기록',`${m.label}: ${m.base} → ${after}`);
+        el.querySelector('.faces').remove();
+        el.querySelector('h2').innerHTML = after>m.base ? '조금 나아졌다니 다행이에요.' : '괜찮아요. 그런 날도 있어요.';
+        el.querySelector('[data-after]').innerHTML=`<div class="box" style="background:var(--app-card)"><h4>작은 행동 하나</h4><div style="font-size:17px">${esc(m.act)}</div></div>
+          <div class="btns" style="margin-top:12px"><button class="btn primary" data-a="done">했어요</button><button class="btn ghost" data-a="later">다음에 할게요</button></div>`;
+        el.querySelector('[data-a=done]').onclick=()=>{toast('잘했어요. 기록에 남겨둘게요'); S.flow=null; go(1);};
+        el.querySelector('[data-a=later]').onclick=()=>{S.flow=null; go(1);};
+      });
+    }};
+}
+function startFlow(mood, said){
+  closeSheet();
+  const m=MOODS[mood];
+  const intro = said ? `“${esc(said)}”<br><br>말해줘서 고마워요. ` : '';
+  openSheet(`<div class="grab"></div><div class="ai-msg"><div class="small">필쇼츠 AI · ${m.emoji} ${m.label}</div><div class="bubble">${intro}${esc(m.msg)}</div>
+    <div class="small">${m.stages.join(' → ')} 순서로 ${m.flow.length}개를 골랐어요.</div><button class="btn primary" id="flowgo">영상 보기</button></div>`);
+  log('ai','흐름 시작',`${m.label} → ${m.stages.join('·')}`);
+  $('#flowgo').onclick=()=>{
+    closeSheet();
+    evaluateCurrent();
+    S.queue.splice(S.i+1); // drop upcoming items, replace with the flow
+    S.flow={mood};
+    m.flow.forEach((id,k)=>S.queue.push({type:'video',v:byId(id),flow:{stages:m.stages,step:k}}));
+    S.queue.push(flowEndCard(mood));
+    S.i++; updateStats(); render(1);
+  };
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html){ sheet.innerHTML=html; sheet.classList.add('show'); scrim.classList.add('show'); }
+function closeSheet(){ sheet.classList.remove('show'); scrim.classList.remove('show'); }
+scrim.onclick=closeSheet;
+function openMoodSheet(){
+  openSheet(`<div class="grab"></div><h3>지금 어떤 기분이에요?</h3>
+    <div class="moods">${Object.entries(MOODS).map(([k,m])=>`<button data-m="${k}"><span>${m.emoji}</span>${m.label}</button>`).join('')}</div>
+    <div class="small">또는 그냥 말해주세요</div>
+    <form class="say" id="sayform"><input id="say" placeholder="예: 오늘 면접 떨어졌어" autocomplete="off"><button type="submit">보내기</button></form>`);
+  sheet.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>startFlow(b.dataset.m));
+  $('#sayform').onsubmit=e=>{e.preventDefault(); const t=$('#say').value.trim(); if(t) handleText(t);};
+}
+function classify(t){
+  if(/죽고|자살|사라지고 싶|끝내고 싶|살기 싫|해치고/.test(t)) return 'crisis';
+  if(/울고|눈물|서러|울컥/.test(t)) return 'cry';
+  if(/시험|공부|과제|자격증|수능|집중/.test(t)) return 'study';
+  if(/엄마|아빠|부모|가족|연인|남친|여친|남자친구|여자친구|친구|걱정/.test(t)) return 'worry';
+  if(/지쳤|지친|번아웃|무기력|피곤|아무것도|쉬고 싶/.test(t)) return 'burnout';
+  return 'down';
+}
+function handleText(t){
+  const k=classify(t);
+  log('ai','문장 분석',`“${t}” → ${k==='crisis'?'위기 표현 감지':MOODS[k].label}`);
+  if(k==='crisis') return showCrisis();
+  startFlow(k,t);
+}
+function showCrisis(){
+  openSheet(`<div class="grab"></div><h3>지금 많이 힘드시군요.</h3><p class="small" style="font-size:14px">혼자 견디지 않아도 돼요. 지금은 영상보다 이야기를 들어줄 사람이 먼저예요.</p>
+    <div class="crisis"><span class="small">자살예방상담전화 · 24시간</span><b>109</b></div>
+    <div class="crisis"><span class="small">정신건강위기상담전화 · 24시간</span><b>1577-0199</b></div>
+    <p class="small">필쇼츠는 의료 서비스가 아니에요. 위급하면 112나 119에 연락하세요.</p>
+    <button class="btn" id="crisis-close">마음을 편하게 하는 영상 보기</button>`);
+  $('#crisis-close').onclick=()=>startFlow('cry');
+}
+function openLogin(){
+  openSheet(`<div class="grab"></div><h3>저장하려면 로그인이 필요해요</h3><p class="small" style="font-size:14px">추가 정보 입력 없이 한 번이면 끝나요. 저장한 영상과 마음 기록이 다른 기기에서도 이어져요.</p>
+    <label class="check"><input type="checkbox" id="age14"> 만 14세 이상입니다</label>
+    <div class="oauth"><button class="g" data-o="Google" disabled>Google로 계속하기</button><button class="k" data-o="카카오" disabled>카카오로 계속하기</button></div>
+    <button class="btn ghost" id="login-later">나중에 할게요</button>`);
+  const chk=$('#age14'), bs=sheet.querySelectorAll('[data-o]');
+  chk.onchange=()=>bs.forEach(b=>b.disabled=!chk.checked);
+  bs.forEach(b=>b.onclick=()=>{ S.loggedIn=true; closeSheet(); log('ai','로그인',`${b.dataset.o} OAuth (프로필 입력 없음)`); if(S.pendingSave){ doSave(S.pendingSave); S.pendingSave=null; } });
+  $('#login-later').onclick=closeSheet;
+}
+function doSave(id){
+  if(!S.saved.includes(id)) S.saved.push(id);
+  const btn=stage.querySelector('.slide:not(.leaving) [data-act=save]'); if(btn){btn.classList.add('on');btn.setAttribute('aria-pressed','true');}
+  toast('보관함에 저장했어요');
+}
+
+/* ---------- rail actions ---------- */
+stage.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const it=S.queue[S.i]; if(!it||it.type!=='video') return;
+  const id=it.v.id, a=b.dataset.act;
+  if(a==='helped'){
+    if(S.helped.has(id)){S.helped.delete(id); b.classList.remove('on'); b.setAttribute('aria-pressed','false');}
+    else {S.helped.add(id); b.classList.add('on'); b.setAttribute('aria-pressed','true'); S.tagStats[it.v.tag]+=3; log('done','도움됐어',`${it.v.title} · ${TAG[it.v.tag]} +3`); toast('다음에 비슷한 기분일 때 먼저 보여드릴게요'); updateStats();}
+  } else if(a==='save'){
+    if(S.saved.includes(id)){ S.saved=S.saved.filter(x=>x!==id); b.classList.remove('on'); b.setAttribute('aria-pressed','false'); toast('저장을 취소했어요'); }
+    else if(!S.loggedIn){ S.pendingSave=id; openLogin(); }
+    else doSave(id);
+  } else if(a==='share'){
+    toast('“힘내” 메시지와 함께 보낼 친구를 고르는 화면이 열려요');
+  }
+});
+
+/* ---------- input: wheel, keys, drag ---------- */
+let wheelLock=0;
+stage.addEventListener('wheel',e=>{e.preventDefault(); const now=Date.now(); if(now-wheelLock<550||Math.abs(e.deltaY)<12) return; wheelLock=now; go(e.deltaY>0?1:-1);},{passive:false});
+let py=null;
+stage.addEventListener('pointerdown',e=>{ if(e.target.closest('button,input')) return; py=e.clientY; });
+stage.addEventListener('pointerup',e=>{ if(py===null) return; const dy=e.clientY-py; py=null; if(dy<-40) go(1); else if(dy>40) go(-1); });
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowDown'){e.preventDefault();go(1);} if(e.key==='ArrowUp'){e.preventDefault();go(-1);} if(e.key==='Escape') closeSheet(); });
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setTab(t){
+  S.tab=t; closeSheet();
+  document.querySelectorAll('.nav button').forEach(b=>{ if(b.dataset.tab===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  stage.hidden = t!=='feed'; $('#fab').hidden = t!=='feed';
+  $('#tab-lib').hidden = t!=='lib'; $('#tab-rec').hidden = t!=='rec';
+  if(t==='feed') S.startedAt=performance.now();
+  if(t==='lib') renderLib(); if(t==='rec') renderRec();
+}
+function renderLib(){
+  const el=$('#tab-lib');
+  const helped=[...S.helped].map(byId);
+  const saved=S.saved.map(byId);
+  const thumbs=list=>`<div class="grid2">${list.map(v=>`<div class="thumb" style="background:linear-gradient(160deg,${v.c[0]},${v.c[1]})"><span class="chip ai">${TAG[v.tag]}</span><b>${esc(v.title)}</b></div>`).join('')}</div>`;
+  el.innerHTML=`<h2>보관함</h2>
+    <div class="box"><h4>나를 살린 영상 (도움됐어)</h4>${helped.length?thumbs(helped):'<div class="empty">영상에서 “도움됐어”를 누르면 여기 모여요. 같은 기분이 다시 오면 먼저 보여드려요.</div>'}</div>
+    <div class="box"><h4>저장한 영상</h4>${!S.loggedIn?'<div class="empty">게스트로 보는 중이에요. 영상의 “저장”을 누르면 그때 로그인할 수 있어요.</div>':saved.length?thumbs(saved):'<div class="empty">아직 저장한 영상이 없어요.</div>'}</div>`;
+}
+function renderRec(){
+  const el=$('#tab-rec');
+  const all=SAMPLE.concat(S.records);
+  const days=SAMPLE.map(r=>({d:r.day,e:MOODS[r.mood].emoji}));
+  const today=S.records.length?MOODS[S.records[S.records.length-1].mood].emoji:'·';
+  days.push({d:'오늘',e:today});
+  const counts={}; all.forEach(r=>counts[r.mood]=(counts[r.mood]||0)+1);
+  const max=Math.max(...Object.values(counts));
+  const avg=k=>(all.reduce((a,r)=>a+r[k],0)/all.length).toFixed(1);
+  const better=Math.round(all.filter(r=>r.after>r.before).length/all.length*100);
+  el.innerHTML=`<h2>마음 기록</h2><span class="sample">월~금은 예시 데이터 · 오늘은 실제 시연 기록 ${S.records.length}건</span>
+    <div class="box"><h4>이번 주</h4><div class="week">${days.map(x=>`<div class="d"><span>${x.e}</span>${x.d}</div>`).join('')}</div></div>
+    <div class="box"><h4>자주 찾아온 기분</h4><div class="bars">${Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="bar"><span>${MOODS[k].label}</span><div class="t"><i style="width:${n/max*100}%"></i></div><em>${n}</em></div>`).join('')}</div>
+      <p class="small" style="margin:0">번아웃이 가장 자주 왔어요. 주 후반에 쉬는 시간을 미리 잡아볼까요?</p></div>
+    <div class="box"><h4>필쇼츠를 보기 전과 후 (5점 기준 평균)</h4><div class="delta"><b>${avg('before')}</b><span class="arrow">→</span><b>${avg('after')}</b></div>
+      <p class="small" style="margin:0">기록 ${all.length}번 중 ${better}%에서 기분이 나아졌어요.</p></div>`;
+}
+
+/* ---------- misc ---------- */
+let toastT;
+function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),2200); }
+function log(kind,label,text){
+  if(logEl.dataset.init!=='1'){ logEl.innerHTML=''; logEl.dataset.init='1'; }
+  const li=document.createElement('li'); li.innerHTML=`<span class="k ${kind}">${esc(label)}</span><span>${esc(text)}</span>`;
+  logEl.prepend(li);
+}
+function updateStats(){
+  $('#stats').innerHTML=Object.entries(S.tagStats).map(([k,v])=>`<span>${TAG[k]} ${v>0?'+':''}${v}</span>`).join('')+`<span>신호 ${S.signals}개</span>`;
+}
+function goodnight(){
+  const g=document.createElement('div'); g.className='goodnight';
+  g.innerHTML='<h2>잘 자요.</h2><p>오늘도 수고 많았어요.<br>내일 아침에 다시 만나요.</p><button class="btn" style="margin-top:12px">처음으로</button>';
+  $('#screen').appendChild(g); cancelAnimationFrame(S.raf);
+  g.querySelector('button').onclick=()=>{ g.remove(); reset(); };
+}
+function reset(){
+  initState(); closeSheet(); document.querySelectorAll('.goodnight').forEach(n=>n.remove());
+  logEl.dataset.init=''; logEl.innerHTML='<li><span class="k mid">대기</span><span>피드를 넘기면 여기에 신호가 기록돼요.</span></li>';
+  $('#c-night').setAttribute('aria-pressed','false'); $('#c-night').textContent='새벽 2시로 바꾸기'; $('#clock').textContent='14:20';
+  setTab('feed'); updateStats(); render(0);
+}
+$('#fab').onclick=openMoodSheet;
+$('#c-night').onclick=e=>{
+  S.night=!S.night; S.nightCount=0; S.nightStopShown=false; S.nightAllow=0;
+  e.currentTarget.setAttribute('aria-pressed',S.night); e.currentTarget.textContent=S.night?'낮으로 되돌리기':'새벽 2시로 바꾸기';
+  $('#clock').textContent=S.night?'02:13':'14:20';
+  log('ai','시간대',S.night?'새벽 2시 → 잔잔한 영상 가중치 2배, 3개 뒤 멈춤':'낮 시간');
+};
+$('#c-checkin').onclick=()=>{ if(S.tab!=='feed') setTab('feed'); closeSheet(); S.checkinShown=true; insertNext(checkinCard()); S.animating=false; go(1); };
+$('#c-crisis').onclick=()=>{ if(S.tab!=='feed') setTab('feed'); openMoodSheet(); $('#say').value='그냥 다 끝내고 싶어'; setTimeout(()=>handleText('그냥 다 끝내고 싶어'),500); };
+$('#c-reset').onclick=reset;
+
+initState(); updateStats(); render(0);
+})();
+</script>
