@@ -39,7 +39,14 @@
 공감, 위로, 휴식, 웃음, 동기부여, 공부(하위 태그). 관계, 번아웃 같은 하위 태그도 있다.
 
 ### 기술 스택
-Next.js + TypeScript + Tailwind, Supabase(Google OAuth, Postgres), Claude API, YouTube Data API + IFrame Player API, Vercel.
+- 사용자는 **Java**를 쓴다. 처음엔 Supabase와 Python 스크립트를 가정했지만, Java 기반으로 바꿨다.
+- 프론트: Next.js + TypeScript + Tailwind (세로 스와이프 UI 때문에 React 계열로 결정)
+- 백엔드: Spring Boot + Gradle, Spring Security OAuth2 Client(Google 로그인), Spring Data JPA, PostgreSQL
+- 영상 수집·태깅: Spring Boot 스케줄러(`@Scheduled`)로 처리 (Python 쓰지 않음)
+- AI: Claude API, Anthropic Java SDK
+- 영상: YouTube Data API + IFrame Player API
+- 배포: 프론트는 Vercel, 백엔드와 DB는 미정
+- 폴더 구조(예정): `frontend/`(Next.js), `backend/`(Spring Boot), `docs/`
 
 ### 핵심 테이블 초안
 - `videos`: id, youtube_id, title, channel, duration, tags[], sub_tags[], tagged_at
@@ -56,16 +63,17 @@ Next.js + TypeScript + Tailwind, Supabase(Google OAuth, Postgres), Claude API, Y
 | 8주 일정 | 완료 (README에 정리) |
 | 클릭 프로토타입 | 완료. AI 분석은 키워드로 흉내만 냄 |
 | GitHub 저장소 생성, 첫 커밋 | 완료 (`cd7ae04`) |
-| 1주차: 영상 수집과 감정 태깅 스크립트 | **시작 전** |
-| Next.js 프로젝트 셋업 | 시작 전 |
+| 스택을 Java(Spring Boot)로 변경, `.gitignore`와 README 반영 | 완료 |
+| 1주차: Spring Boot 셋업, 영상 수집·감정 태깅 배치 | **시작 전** |
+| Next.js 프로젝트 셋업 (2주차) | 시작 전 |
 
 ## 다음에 할 일
 
 1. Google Cloud에서 YouTube Data API 키를 발급받는다.
 2. Anthropic Console에서 Claude API 키를 발급받는다.
-3. 두 키를 `.env`에 넣는다(`.gitignore`로 막혀 있음). 공개 저장소이므로 키를 절대 커밋하지 않는다.
+3. 두 키를 `.env`나 `application-local.yml`에 넣는다(둘 다 `.gitignore`로 막혀 있음). 공개 저장소이므로 키를 절대 커밋하지 않는다.
 4. 감정 태그 기준표를 만든다(태그마다 "이런 영상" 예시 3개).
-5. 1주차 작업: 영상 수집과 감정 태깅 스크립트를 만들어 태그 붙은 영상 200개 이상을 DB에 넣는다.
+5. 1주차 작업: `backend/`에 Spring Boot(Gradle) 프로젝트를 만들고 PostgreSQL을 연결한다. 그다음 영상 수집·태깅 배치로 태그 붙은 영상 200개 이상을 DB에 넣는다.
 
 ## 주의할 점
 
@@ -76,6 +84,9 @@ Next.js + TypeScript + Tailwind, Supabase(Google OAuth, Postgres), Claude API, Y
 - 감정 기록은 민감한 정보다. 수집 항목을 최소화하고 개인정보 처리방침을 쓴다.
 
 ## 남은 작은 일
+
+- 빌드 도구는 Gradle로 가정했다(Maven인지 아직 확인 안 함).
+- 백엔드와 DB를 어디에 배포할지 정해야 한다.
 
 - 프로토타입 아티팩트의 이름이 아직 "쉼표"다. 저장소 안 사본은 "필쇼츠"로 바꿨다.
 - 저장소에 LICENSE 파일이 없다. 포트폴리오로 공개할 거면 추가를 검토한다.

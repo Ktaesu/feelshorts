@@ -26,7 +26,7 @@
 | 감정 흐름 | 기분별 공감 → 위로 → 회복 영상 3~4개와 AI 한마디 |
 | 흐름 후 체크 | 기분 5단계 선택과 작은 행동 제안 |
 | 위기 대응 | 위기 표현 감지 시 상담 창구(109, 1577-0199) 안내와 면책 고지 |
-| 게스트 모드 + OAuth | 저장할 때만 Google 로그인, 만 14세 이상 확인 |
+| 게스트 모드 + OAuth 2.0 | 저장할 때만 Google 로그인, 만 14세 이상 확인 |
 
 ### P1 · 차별점
 AI 체크인 카드, 새벽 모드, 보관함("도움됐어" / 저장), 마음 기록, 점진적 프로필 질문
@@ -39,20 +39,32 @@ AI 체크인 카드, 새벽 모드, 보관함("도움됐어" / 저장), 마음 �
 | 영역 | 선택 |
 |---|---|
 | 프론트 | Next.js, TypeScript, Tailwind CSS |
-| 인증 · DB | Supabase (Google OAuth, Postgres) |
-| AI | Claude API (문장 감정 분류, 영상 감정 태깅, AI 한마디) |
-| 영상 | YouTube Data API, IFrame Player API |
-| 배포 | Vercel |
+| 백엔드 | Java, Spring Boot, Gradle |
+| 인증 | Spring Security OAuth2 Client (Google 로그인) |
+| DB | PostgreSQL, Spring Data JPA |
+| 영상 수집 · 태깅 | Spring Boot 스케줄러(`@Scheduled`)로 YouTube API 수집 후 Claude로 태깅 |
+| AI | Claude API, Anthropic Java SDK (문장 감정 분류, 영상 감정 태깅, AI 한마디) |
+| 영상 재생 | YouTube Data API, IFrame Player API |
+| 배포 | 프론트 Vercel, 백엔드와 DB는 미정 |
+
+### 폴더 구조 (예정)
+
+```
+feelshorts/
+├── frontend/   # Next.js
+├── backend/    # Spring Boot (Gradle)
+└── docs/       # 기획 문서, 프로토타입
+```
 
 ## 일정 (8주)
 
 | 주차 | 목표 | 결과 |
 |---|---|---|
-| 1 | 영상 수집과 감정 태깅 스크립트 | 태그 붙은 영상 200개 이상 |
-| 2 | 피드 뼈대 (스와이프, 임베드 재생) | 폰에서 쇼츠처럼 넘겨짐 |
-| 3 | 신호 수집과 추천 | 볼수록 추천이 달라짐 |
-| 4 | 기분 버튼과 감정 흐름 | 핵심 경험 완성 |
-| 5 | 위기 대응, 로그인 | MVP 완료 |
+| 1 | Spring Boot와 PostgreSQL 셋업, 영상 수집·감정 태깅 배치 | 태그 붙은 영상 200개 이상 |
+| 2 | Next.js 셋업, 피드 뼈대 (스와이프, 임베드 재생), 영상 조회 API | 폰에서 쇼츠처럼 넘겨짐 |
+| 3 | 신호 저장 API와 추천 로직 | 볼수록 추천이 달라짐 |
+| 4 | 기분 버튼과 감정 흐름 (문장 분류 API) | 핵심 경험 완성 |
+| 5 | 위기 대응, Spring Security OAuth2 로그인 | MVP 완료 |
 | 6 | AI 체크인, 새벽 모드 | P1 절반 |
 | 7 | 보관함, 마음 기록, 점진적 프로필 | P1 완료 |
 | 8 | 사용자 테스트, 배포, 발표 준비 | 배포와 발표 |
