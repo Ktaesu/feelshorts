@@ -5,6 +5,7 @@ import com.feelshorts.video.Video;
 import com.feelshorts.video.VideoRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,9 @@ import org.springframework.stereotype.Service;
  *
  * <ul>
  *   <li>호출은 {@link TagCallRetrier} 가 5회까지 재시도한다. 끝내 실패하면 tagged_at 을 비워 둔 채 실패 기록만 남겨
- *       다음 배치가 다시 집는다(재처리 큐, V2). 그동안 review_status 는 pending 이다.</li>
+ *       다음 배치가 다시 집는다(재처리 큐, V2). 그동안 review_status 는 pending 이다.
+ *       일시 오류는 시도 횟수에 세지 않고, 영구 실패가 상한(queue.max-failed-attempts)에 닿으면 is_available=false 로 큐에서 뺀다.
+ *       하루 처리량 상한(queue.daily-limit)을 넘기면 그날은 더 처리하지 않는다.</li>
  *   <li>응답이 규칙을 어기면({@link InvalidTagResponseException}) 그 응답을 버리고 한 번 더 호출한다.
  *       그래도 어기면 태그 없이 pending 으로 저장한다(tagged_at 포함, 사유는 tag_reason).</li>
  *   <li>성공하면 8-4 규칙({@link TaggingPolicy})을 적용해 저장하고 tagged_at 을 채운다. 영상마다 한 번만 태깅한다.</li>
@@ -32,9 +35,10 @@ public class TaggingService {
     /** 응답 규칙 위반 시 재시도 횟수 (8-4 8번: 재시도 1회 = 최대 2번 호출). */
     private static final int MAX_RESPONSE_ATTEMPTS = 2;
 
-    public enum Outcome { TAGGED, INVALID_PENDING, QUEUED, SKIPPED }
+    public enum Outcome { TAGGED, INVALID_PENDING, QUEUED, QUEUED_PERMANENT, UNAVAILABLE, SKIPPED }
 
-    public record BatchResult(int tagged, int invalidPending, int queued, int skipped, boolean aborted) {
+    public record BatchResult(int tagged, int invalidPending, int queued, int skipped, boolean aborted,
+            int unavailable) {
     }
 
     private final VideoRepository videos;
@@ -61,16 +65,29 @@ public class TaggingService {
 
     /** 한 번의 배치 실행. 영상 하나가 실패해도 나머지는 계속한다. 설정·인증 오류(FATAL)면 멈춘다. */
     public BatchResult runBatch() {
-        List<Long> ids = props.batchSize() > 0 ? videos.findTaggingTargetIds(props.batchSize()) : List.of();
-        int tagged = 0, invalid = 0, queued = 0, skipped = 0;
+        int limit = Math.min(props.batchSize(), remainingToday());
+        List<Long> ids = limit > 0
+                ? videos.findTaggingTargetIds(limit, props.queue().maxFailedAttempts()) : List.of();
+        int tagged = 0, invalid = 0, queued = 0, skipped = 0, unavailable = 0;
+        int permanentStreak = 0;
         boolean aborted = false;
         for (Long id : ids) {
             try {
-                switch (tagOne(id)) {
+                Outcome outcome = tagOne(id);
+                switch (outcome) {
                     case TAGGED -> tagged++;
                     case INVALID_PENDING -> invalid++;
-                    case QUEUED -> queued++;
+                    case QUEUED, QUEUED_PERMANENT -> queued++;
+                    case UNAVAILABLE -> unavailable++;
                     case SKIPPED -> skipped++;
+                }
+                // 영구 실패가 줄줄이 나오면 영상 문제가 아니라 요청 형식 문제일 수 있다: 더 많은 영상을 건드리기 전에 멈춘다.
+                permanentStreak = (outcome == Outcome.QUEUED_PERMANENT || outcome == Outcome.UNAVAILABLE)
+                        ? permanentStreak + 1 : (outcome == Outcome.SKIPPED ? permanentStreak : 0);
+                if (permanentStreak >= props.queue().permanentAbortStreak()) {
+                    log.error("태깅 배치 중단: 영구 실패가 연속 {}번 나왔다. 요청 형식이나 모델 설정을 확인하세요.", permanentStreak);
+                    aborted = true;
+                    break;
                 }
             } catch (TagCallException e) { // FATAL 만 여기까지 온다
                 log.error("태깅 배치 중단: {}", e.getMessage());
@@ -82,9 +99,21 @@ public class TaggingService {
                 queued++;
             }
         }
-        log.info("태깅 배치 끝: 성공 {}, 응답 검증 실패(pending) {}, 재처리 큐 {}, 건너뜀 {}{}",
-                tagged, invalid, queued, skipped, aborted ? " (중단됨)" : "");
-        return new BatchResult(tagged, invalid, queued, skipped, aborted);
+        log.info("태깅 배치 끝: 성공 {}, 응답 검증 실패(pending) {}, 재처리 큐 {}, 볼 수 없음 처리 {}, 건너뜀 {}{}",
+                tagged, invalid, queued, unavailable, skipped, aborted ? " (중단됨)" : "");
+        return new BatchResult(tagged, invalid, queued, skipped, aborted, unavailable);
+    }
+
+    /** 오늘 더 처리할 수 있는 영상 수 (daily-limit 에서 오늘 처리한 수를 뺀 값). 하루는 시계의 시간대 기준 0시에 시작한다. */
+    private int remainingToday() {
+        Instant startOfDay = LocalDate.now(clock).atStartOfDay(clock.getZone()).toInstant();
+        long used = videos.countTaggingActivitySince(startOfDay);
+        long remaining = props.queue().dailyLimit() - used;
+        if (remaining <= 0) {
+            log.info("태깅 배치 건너뜀: 오늘 처리 상한({}개)에 닿았다 (오늘 {}개)", props.queue().dailyLimit(), used);
+            return 0;
+        }
+        return (int) Math.min(remaining, Integer.MAX_VALUE);
     }
 
     /** 영상 하나를 태깅한다. FATAL 호출 오류는 영상을 건드리지 않고 그대로 던진다. */
@@ -106,8 +135,7 @@ public class TaggingService {
                 if (e.kind() == Kind.FATAL) {
                     throw e;
                 }
-                markQueued(video, e.getMessage());
-                return Outcome.QUEUED;
+                return markQueued(video, e);
             }
             try {
                 TagResult result = parser.parse(raw);
@@ -179,11 +207,26 @@ public class TaggingService {
     }
 
     /** 호출이 끝내 실패: tagged_at 은 NULL 로 두고 큐 기록만 남긴다. 다음 배치가 다시 집는다. review_status 는 그대로 pending. */
-    private void markQueued(Video v, String error) {
-        v.setTagAttempts(v.getTagAttempts() + 1);
+    private Outcome markQueued(Video v, TagCallException e) {
+        String error = e.getMessage();
         v.setTagFailedAt(Instant.now(clock));
         v.setTagLastError(error != null && error.length() > 500 ? error.substring(0, 500) : error);
+        if (e.kind() == Kind.RETRYABLE) {
+            // 일시 오류(Gemini 장애 등)는 시도 횟수에 세지 않는다: 장애가 길어져도 멀쩡한 영상이 큐에서 빠지지 않는다.
+            videos.save(v);
+            log.warn("영상 {} 재처리 큐에 남김 (일시 오류): {}", v.getYoutubeId(), v.getTagLastError());
+            return Outcome.QUEUED;
+        }
+        v.setTagAttempts(v.getTagAttempts() + 1);
+        if (v.getTagAttempts() >= props.queue().maxFailedAttempts()) {
+            // 영구 실패가 상한에 닿음: 삭제·비공개 등으로 보고 큐에서 빼고 볼 수 없는 영상으로 표시한다.
+            v.setAvailable(false);
+            videos.save(v);
+            log.warn("영상 {} 볼 수 없음 처리 (영구 실패 {}회): {}", v.getYoutubeId(), v.getTagAttempts(), v.getTagLastError());
+            return Outcome.UNAVAILABLE;
+        }
         videos.save(v);
-        log.warn("영상 {} 재처리 큐에 남김 (실패 {}회): {}", v.getYoutubeId(), v.getTagAttempts(), v.getTagLastError());
+        log.warn("영상 {} 재처리 큐에 남김 (영구 실패 {}회): {}", v.getYoutubeId(), v.getTagAttempts(), v.getTagLastError());
+        return Outcome.QUEUED_PERMANENT;
     }
 }

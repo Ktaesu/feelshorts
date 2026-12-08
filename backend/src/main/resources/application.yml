@@ -23,6 +23,10 @@ feelshorts:
     batch-size: 20              # 한 번 실행에 처리할 영상 수 상한
     model: gemini-3.5-flash-lite
     auto-approve-enabled: false # 6-5 재개 조건 전까지 false. 8-4 의 auto 분기를 막는다
+    queue:
+      max-failed-attempts: 5    # 영구 실패가 이 횟수에 닿으면 큐에서 빼고 is_available=false (일시 오류는 세지 않음)
+      daily-limit: 500          # 하루 처리 영상 수 상한 (영상 단위, 호출 횟수 아님)
+      permanent-abort-streak: 3 # 한 배치에서 영구 실패가 연속 이만큼 나오면 배치를 멈춘다
     gemini:
       api-key: ${GEMINI_API_KEY:}   # 환경변수에서만 읽는다. 값을 여기나 코드에 쓰지 않는다
     # 8-4 10번 제외 후보 키워드 (초기값, 코드 수정 없이 여기서 바꾼다)

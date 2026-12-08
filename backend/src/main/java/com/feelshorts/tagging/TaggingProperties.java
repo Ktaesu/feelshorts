@@ -26,7 +26,24 @@ public record TaggingProperties(
         @DefaultValue Schedule schedule,
         @DefaultValue Retry retry,
         @DefaultValue Gemini gemini,
-        @DefaultValue ExcludeKeywords excludeKeywords) {
+        @DefaultValue ExcludeKeywords excludeKeywords,
+        @DefaultValue Queue queue) {
+
+    /**
+     * 재처리 큐와 호출량 상한.
+     *
+     * @param maxFailedAttempts   영구 실패(재시도해도 소용없는 영상별 오류)가 이 횟수에 닿으면 큐에서 빼고 is_available=false 로 바꾼다.
+     *                            일시 오류(429·5xx·타임아웃·네트워크)는 세지 않아서, Gemini 장애 때 멀쩡한 영상이 빠지지 않는다.
+     * @param dailyLimit          하루(시계 시간대 기준 0시~) 처리 영상 수 상한. 성공과 실패를 영상 단위로 센다(호출 횟수가 아님).
+     *                            0 이하면 아무것도 처리하지 않는다.
+     * @param permanentAbortStreak 한 배치에서 영구 실패가 연속 이 횟수만큼 나오면 요청 형식 오류로 보고 배치를 멈춘다.
+     *                            (영상을 한꺼번에 is_available=false 로 만들 위험을 막는 안전장치)
+     */
+    public record Queue(
+            @DefaultValue("5") int maxFailedAttempts,
+            @DefaultValue("500") int dailyLimit,
+            @DefaultValue("3") int permanentAbortStreak) {
+    }
 
     /** 배치 주기. 이전 실행이 끝난 뒤부터 센다 (fixed delay). */
     public record Schedule(

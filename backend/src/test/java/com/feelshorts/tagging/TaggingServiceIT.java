@@ -130,7 +130,7 @@ class TaggingServiceIT {
         gone.setAvailable(false);
         videos.saveAndFlush(gone);
 
-        List<Long> ids = videos.findTaggingTargetIds(10);
+        List<Long> ids = videos.findTaggingTargetIds(10, 5);
 
         assertThat(ids).containsExactly(reload("untagged001").getId());
     }
@@ -145,7 +145,7 @@ class TaggingServiceIT {
         videos.saveAndFlush(failedLongAgo);
         videos.saveAndFlush(failedRecently);
 
-        assertThat(videos.findTaggingTargetIds(10))
+        assertThat(videos.findTaggingTargetIds(10, 5))
                 .containsExactly(neverFailed.getId(), failedLongAgo.getId(), failedRecently.getId());
     }
 
@@ -302,7 +302,7 @@ class TaggingServiceIT {
                 Duration.ofSeconds(5), Duration.ofSeconds(15), Duration.ofSeconds(30), Duration.ofSeconds(60));
         Video v = reload("queue000001");
         assertThat(v.getTaggedAt()).as("태깅되지 않은 채로 큐에 남음").isNull();
-        assertThat(v.getTagAttempts()).isEqualTo(1);
+        assertThat(v.getTagAttempts()).as("일시 오류는 시도 횟수에 세지 않는다").isEqualTo(0);
         assertThat(v.getTagFailedAt()).isNotNull();
         assertThat(v.getTagLastError()).contains("5회 시도 후 실패").contains("503");
         assertThat(v.getReviewStatus()).isEqualTo("pending");
@@ -317,8 +317,61 @@ class TaggingServiceIT {
         Video after = reload("queue000001");
         assertThat(after.getTaggedAt()).isNotNull();
         assertThat(after.getTagLastError()).isNull();
-        assertThat(after.getTagAttempts()).as("실패 이력은 남긴다").isEqualTo(1);
-        assertThat(videos.findTaggingTargetIds(10)).isEmpty();
+        assertThat(after.getTagAttempts()).isEqualTo(0);
+        assertThat(videos.findTaggingTargetIds(10, 5)).isEmpty();
+    }
+
+    @Test
+    void longOutageNeverRemovesHealthyVideosFromQueue() {
+        save("outage00001", "장애 중");
+        for (int i = 0; i < 8; i++) {
+            client.will("outage00001", unavailable(), unavailable(), unavailable(), unavailable(), unavailable());
+            service.runBatch();
+        }
+        Video v = reload("outage00001");
+        assertThat(v.getTagAttempts()).isZero();
+        assertThat(v.isAvailable()).isTrue();
+        assertThat(videos.findTaggingTargetIds(10, 5)).containsExactly(v.getId());
+    }
+
+    @Test
+    void permanentFailureReachingTheCapRemovesVideoFromQueueAndMarksItUnavailable() {
+        save("gone0000001", "삭제된 영상");
+        for (int i = 1; i <= 4; i++) {
+            client.will("gone0000001", new TagCallException(Kind.PERMANENT, "Gemini HTTP 400 INVALID_ARGUMENT"));
+            BatchResult r = service.runBatch();
+            assertThat(r.queued()).as("%d번째", i).isEqualTo(1);
+            assertThat(reload("gone0000001").isAvailable()).as("%d번째는 아직 볼 수 있음", i).isTrue();
+            assertThat(reload("gone0000001").getTagAttempts()).isEqualTo(i);
+        }
+
+        client.will("gone0000001", new TagCallException(Kind.PERMANENT, "Gemini HTTP 400 INVALID_ARGUMENT"));
+        BatchResult fifth = service.runBatch();
+
+        assertThat(fifth.unavailable()).isEqualTo(1);
+        Video v = reload("gone0000001");
+        assertThat(v.getTagAttempts()).isEqualTo(5);
+        assertThat(v.isAvailable()).isFalse();
+        assertThat(v.getTaggedAt()).isNull();
+        assertThat(v.getTagLastError()).contains("400");
+        assertThat(videos.findTaggingTargetIds(10, 5)).isEmpty();
+
+        // 큐에서 빠졌으므로 다음 배치는 호출하지 않는다
+        int callsBefore = client.calls.size();
+        service.runBatch();
+        assertThat(client.calls).hasSize(callsBefore);
+    }
+
+    @Test
+    void queueQueryAlsoSkipsVideosAtTheAttemptCap() {
+        Video capped = save("capped00001", "상한 도달");
+        capped.setTagAttempts(5);
+        videos.saveAndFlush(capped);
+        Video below = save("below000001", "상한 미만");
+        below.setTagAttempts(4);
+        videos.saveAndFlush(below);
+
+        assertThat(videos.findTaggingTargetIds(10, 5)).containsExactly(below.getId());
     }
 
     @Test
