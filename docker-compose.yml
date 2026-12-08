@@ -1,0 +1,21 @@
+# 로컬 개발용 PostgreSQL. 접속 정보는 루트 .env 에서 읽는다 (.env.example 참고).
+services:
+  db:
+    image: postgres:17
+    container_name: feelshorts-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-feelshorts}
+      POSTGRES_USER: ${DB_USER:-feelshorts}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 에 DB_PASSWORD 를 설정하세요}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - feelshorts-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  feelshorts-pgdata:
