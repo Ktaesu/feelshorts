@@ -131,17 +131,18 @@ P1에서 마음 기록과 점진적 프로필은 시간이 부족하면 먼저 �
 | 기준표 v0.5.1 재측정 (`docs/experiments/gemini-v05-2026-12-04.md`) | 정답지 60개: 역할 1순위 80%, 인정 88%(목표 달성). 시험용 24개: 67%, 71%. 둘 다 기준표를 고치는 데 쓴 영상이라 처음 보는 새 영상으로 한 번 더 재야 한다. 사연 형식은 여전히 약해(36%→33%) 기타로 합치는 안을 검토 중, 검수 필요 재현율은 1/5라 코드 키워드 규칙을 같이 쓴다 |
 | 새 시험용 영상 29개 (`docs/labeling/holdout2-labeled-v1.xlsx`) | 라벨링·측정 완료(`docs/experiments/gemini-holdout2-2026-12-04.md`). **처음 보는 영상에서의 진짜 성능**: 역할 1순위 66%, 제외 아닌 22개는 77%, 형식 76%, 확신도 0.8 이상 중 32% 오답. 제외 판정이 가장 약하고 게임·팬 영상은 사용자 라벨도 일관되지 않다(롤 클립을 웃음/제외로 둘 다 라벨). 모든 영상을 검수로 보내는 설계라 제외 오판은 검수 큐에서 걸러진다 |
 | 시험용 영상 24개 (`docs/labeling/holdout-labeled-v1.xlsx`) | 라벨링·측정 완료(`docs/experiments/gemini-holdout-24-2026-12-04.md`). 프롬프트 v0.4.1: 역할 1순위 58%, 인정 62%, 제외 아닌 16개는 69%·75%. 제외 판정은 8개 중 3개로 개선(이전 1/11)됐지만 사용자의 제외 기준(게임·영화·특정 집단 대상·자극적 사연)과 AI 판단이 아직 어긋난다. 형식 88%(사연 2/4). 호출은 5회 시도로 전부 성공 |
-| 1주차: Spring Boot 셋업, 수집·태깅 배치 | **시작 전** |
+| 1주차: Spring Boot 셋업(`backend/`, V1 `videos` 테이블, CI) | 완료 (`dev`에 머지) |
+| 1주차: Gemini 태깅 배치(PR #1, #2) | 코드 완료·`dev`에 머지. **실제 Gemini 호출 검증은 아직**(`GEMINI_API_KEY`를 넣고 `batch-size=1`로 1회 확인 예정). 수집 배치(YouTube 검색), 제외 후보 키워드 규칙, 검수 흐름은 아직 |
 | Next.js 프로젝트 셋업 (2주차) | 시작 전 |
 
 ## 다음에 할 일
 
 API 키(YouTube, Gemini)는 `C:\새 폴더eelshorts\.env`에 있다(`.gitignore`로 막혀 있음). 공개 저장소이므로 키를 절대 커밋하지 않는다.
 
-태그 기준표와 측정은 여기서 마무리했다(처음 보는 영상 29개에서 역할 1순위 66%, 제외 아닌 영상 77%). 정확도는 검수 결과를 쌓아 프롬프트 예시로 개선한다. 이제 개발(1주차)로 넘어간다.
+태그 기준표와 측정은 여기서 마무리했다(처음 보는 영상 29개에서 역할 1순위 66%, 제외 아닌 영상 77%). 정확도는 검수 결과를 쌓아 프롬프트 예시로 개선한다. 개발은 시작했다(`dev` 브랜치에서 작업, `main`은 기획·문서 기준).
 
-1. `backend/`에 Spring Boot(Gradle) 프로젝트를 만들고 PostgreSQL을 연결한다. `videos` 테이블 초안(역할, 주제, 형식, 키워드, 확신도, `needs_review`, `exclude_candidate`, `review_status` 등)을 만든다.
-2. 장면·상황 검색 수집 배치와 Gemini 태깅 배치를 만든다. **재시도(5회, 5·15·30·60초)**, 끝내 실패한 영상의 재처리 큐, 모델 이름 설정값, 60초 초과 영상 걸러내기, 게임·팬덤·정치 키워드의 제외 후보 표시를 넣는다.
+1. (완료) `backend/`에 Spring Boot(Gradle) 프로젝트를 만들고 PostgreSQL을 연결한다. `videos` 테이블 초안(역할, 주제, 형식, 키워드, 확신도, `needs_review`, `exclude_candidate`, `review_status` 등)을 만든다.
+2. (태깅 배치 완료, 수집 배치와 제외 후보 규칙은 남음) 장면·상황 검색 수집 배치와 Gemini 태깅 배치를 만든다. **재시도(5회, 5·15·30·60초)**, 끝내 실패한 영상의 재처리 큐, 모델 이름 설정값, 60초 초과 영상 걸러내기, 게임·팬덤·정치 키워드의 제외 후보 표시를 넣는다.
 3. 검수 흐름을 만든다(처음엔 스프레드시트나 DB 직접 수정). 자동 승인은 끈다(`auto_approve_enabled=false`).
 4. 배포 위치를 정한다(1~2주차).
 5. 입력창 문장 분류용 한국어 샘플 문장 30개를 만들어 규칙 기반과 Cloudflare Workers AI를 실측한다(4주차 구현 전).
@@ -174,3 +175,12 @@ API 키(YouTube, Gemini)는 `C:\새 폴더eelshorts\.env`에 있다(`.gitignore
 - 백엔드와 DB를 어디에 배포할지 정해야 한다(1~2주차).
 - 프로토타입 아티팩트의 이름이 아직 "쉼표"다. 저장소 안 사본은 "필쇼츠"로 바꿨다.
 - 저장소에 LICENSE 파일이 없다. 포트폴리오로 공개할 거면 추가를 검토한다.
+
+## 태깅 배치 구현 메모 (2026-12-09)
+
+- DB: `V2__add_tagging_queue.sql`이 `videos`에 `tag_attempts`, `tag_failed_at`, `tag_last_error`, `tag_model`과 재처리 큐용 부분 인덱스 `idx_videos_tag_queue`를 추가했다. V1은 고치지 않는다.
+- 설정(`feelshorts.tagging.*`): `enabled`(기본 false, `FEELSHORTS_TAGGING_ENABLED=true`로 켬, 켜면 `GEMINI_API_KEY` 필수), `batch-size`(20), `model`(`gemini-3.5-flash-lite`), `auto-approve-enabled`(false), `queue.max-failed-attempts`(5), `queue.daily-limit`(500, 영상 단위), `queue.permanent-abort-streak`(3).
+- 동작: 호출은 최대 5회, 시도 사이 5/15/30/60초 대기. 일시 오류(429/5xx/타임아웃/네트워크)는 큐에 남기고 시도 횟수에 세지 않는다. 영구 실패(400류)가 5회에 닿으면 큐에서 빼고 `is_available=false`. 영구 실패가 한 배치에서 연속 3번이면 배치를 멈춘다. 응답이 규칙을 어기면 1회 재호출 후 pending으로 저장(`tag_reason`에 `[검증 실패]`). unsafe/needs_review/광고성/학습/음악/제외는 확신도와 무관하게 pending.
+- **프롬프트 원본은 한 곳**: `backend/src/main/resources/prompts/tagging-system-prompt.txt`. 고칠 때 이 파일만 수정하고 `docs/tag-guide.md` 8-2는 안내 한 줄이다.
+- 알려진 한계: 프롬프트 입력에 설명·해시태그·댓글이 없다(DB에 컬럼이 없어 "(없음)"으로 전달, 수집 배치에서 채워야 정확도 시험 결과에 가까워진다). 일일 상한이 호출 수가 아니라 영상 수 기준이라 실제 호출은 최대 5배까지 늘 수 있다.
+- 커밋·PR 메시지는 한글로 쓴다(사용자 요청).
