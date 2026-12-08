@@ -15,3 +15,18 @@ spring:
       ddl-auto: validate       # 스키마는 Flyway 만 바꾼다. 엔티티와 어긋나면 기동 실패
   flyway:
     enabled: true
+
+# Gemini 태깅 배치 (docs/tag-guide.md 8장). 기본값은 TaggingProperties 에 있고, 여기에는 바꿀 만한 값만 둔다.
+feelshorts:
+  tagging:
+    enabled: false              # 배치 켜기: FEELSHORTS_TAGGING_ENABLED=true (켜면 GEMINI_API_KEY 필수)
+    batch-size: 20              # 한 번 실행에 처리할 영상 수 상한
+    model: gemini-3.5-flash-lite
+    auto-approve-enabled: false # 6-5 재개 조건 전까지 false. 8-4 의 auto 분기를 막는다
+    gemini:
+      api-key: ${GEMINI_API_KEY:}   # 환경변수에서만 읽는다. 값을 여기나 코드에 쓰지 않는다
+    # 8-4 10번 제외 후보 키워드 (초기값, 코드 수정 없이 여기서 바꾼다)
+    exclude-keywords:
+      game: [롤, 리그오브레전드, LCK, 프로게이머, 쇼메이커, 페이커, 스트리머 클립]
+      fandom: [직캠, 비하인드, 컴백, 팬싸, 팬미팅, 프리뷰, 티저, 예고]
+      politics: [대통령, 국회, 의원, 헌재, 탄핵, 선거, 정당]
