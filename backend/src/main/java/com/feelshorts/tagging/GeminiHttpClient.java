@@ -89,7 +89,9 @@ public class GeminiHttpClient implements VideoTagClient {
                 "parts", List.of(
                         Map.of("file_data", Map.of("file_uri", request.videoUrl())),
                         Map.of("text", request.toPromptText())))));
-        body.put("generation_config", Map.of("response_mime_type", "application/json"));
+        body.put("generation_config", Map.of(
+                "response_mime_type", "application/json",
+                "response_schema", TaggingResponseSchema.build()));
         return mapper.writeValueAsString(body);
     }
 
