@@ -121,6 +121,19 @@ public class Video {
     @Column(name = "is_available", nullable = false)
     private boolean available = true;
 
+    /** 호출 실패로 재처리 큐에 들어간 횟수 (V2). */
+    @Column(name = "tag_attempts", nullable = false)
+    private int tagAttempts;
+
+    @Column(name = "tag_failed_at")
+    private Instant tagFailedAt;
+
+    @Column(name = "tag_last_error")
+    private String tagLastError;
+
+    @Column(name = "tag_model")
+    private String tagModel;
+
     protected Video() {
     }
 
@@ -183,6 +196,14 @@ public class Video {
     public void setTaggedAt(Instant taggedAt) { this.taggedAt = taggedAt; }
     public Instant getLastCheckedAt() { return lastCheckedAt; }
     public void setLastCheckedAt(Instant lastCheckedAt) { this.lastCheckedAt = lastCheckedAt; }
+    public int getTagAttempts() { return tagAttempts; }
+    public void setTagAttempts(int tagAttempts) { this.tagAttempts = tagAttempts; }
+    public Instant getTagFailedAt() { return tagFailedAt; }
+    public void setTagFailedAt(Instant tagFailedAt) { this.tagFailedAt = tagFailedAt; }
+    public String getTagLastError() { return tagLastError; }
+    public void setTagLastError(String tagLastError) { this.tagLastError = tagLastError; }
+    public String getTagModel() { return tagModel; }
+    public void setTagModel(String tagModel) { this.tagModel = tagModel; }
     public boolean isAvailable() { return available; }
     public void setAvailable(boolean available) { this.available = available; }
 }
