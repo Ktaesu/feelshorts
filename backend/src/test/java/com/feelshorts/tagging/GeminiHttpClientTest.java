@@ -101,6 +101,15 @@ class GeminiHttpClientTest {
         assertThat(prompt).contains("제목: 번아웃은 게으름이 아니에요").contains("채널명: 테스트 채널").contains("길이: 42초")
                 .contains("설명: (없음)").contains("인기 댓글: (없음)");
         assertThat(sent.path("generation_config").path("response_mime_type").stringValue()).isEqualTo("application/json");
+        JsonNode schema = sent.path("generation_config").path("response_schema");
+        assertThat(schema.path("type").stringValue()).isEqualTo("OBJECT");
+        assertThat(schema.path("properties").propertyNames()).as("8-3 의 모든 필드가 스키마에 있다").containsExactly(
+                "exclude", "exclude_reason", "role", "role_confidence", "secondary_role", "topics", "flow_stage",
+                "format", "keywords", "unsafe", "unsafe_reasons", "needs_review", "needs_review_reasons",
+                "is_promotional", "evidence", "reason");
+        assertThat(schema.path("required")).hasSize(16);
+        assertThat(schema.path("properties").path("role").path("nullable").booleanValue()).isTrue();
+        assertThat(schema.path("properties").path("format").path("enum")).hasSize(TagVocabulary.FORMATS.size());
         assertThat(body.get()).as("키가 본문에도 들어가면 안 된다").doesNotContain("test-key-not-real");
     }
 

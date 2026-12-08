@@ -143,12 +143,21 @@ public class TaggingService {
                 return Outcome.TAGGED;
             } catch (InvalidTagResponseException e) {
                 lastViolations = e.violations();
-                log.warn("영상 {} 응답이 규칙을 어김({}/{}): {}", video.getYoutubeId(), attempt, MAX_RESPONSE_ATTEMPTS,
-                        e.getMessage());
+                log.warn("영상 {} 응답이 규칙을 어김({}/{}): {} / 응답 앞부분: {}", video.getYoutubeId(), attempt,
+                        MAX_RESPONSE_ATTEMPTS, e.getMessage(), preview(raw));
             }
         }
         applyInvalid(video, lastViolations);
         return Outcome.INVALID_PENDING;
+    }
+
+    /** 규칙을 어긴 응답을 로그에서 볼 수 있게 앞부분만 남긴다 (모델 출력이라 비밀값이 아니다). */
+    static String preview(String raw) {
+        if (raw == null) {
+            return "(없음)";
+        }
+        String oneLine = raw.replaceAll("\\s+", " ").strip();
+        return oneLine.length() > 600 ? oneLine.substring(0, 600) + "…" : oneLine;
     }
 
     private void applyResult(Video v, TagResult r) {
