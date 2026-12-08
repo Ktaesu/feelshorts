@@ -152,11 +152,11 @@ public class TaggingService {
     }
 
     /** 규칙을 어긴 응답을 로그에서 볼 수 있게 앞부분만 남긴다 (모델 출력이라 비밀값이 아니다). */
-    private static String preview(String raw) {
+    static String preview(String raw) {
         if (raw == null) {
             return "(없음)";
         }
-        String oneLine = raw.replaceAll("\s+", " ").strip();
+        String oneLine = raw.replaceAll("\\s+", " ").strip();
         return oneLine.length() > 600 ? oneLine.substring(0, 600) + "…" : oneLine;
     }
 
