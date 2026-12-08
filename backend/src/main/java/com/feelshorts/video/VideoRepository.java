@@ -16,15 +16,22 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
 
     /**
      * 태깅 대상 id: 아직 태깅 안 됐고(tagged_at IS NULL) 볼 수 있는(is_available) 영상.
-     * 실패한 적 없는 영상이 먼저, 그다음 오래전에 실패한 순이다 (V2 의 idx_videos_tag_queue).
+     * 실패한 적 없는 영상이 먼저, 그다음 오래전에 실패한 순이다 (V2 의 idx_videos_tag_queue). 영구 실패가 상한에 닿은 영상은 뺀다.
      */
     @Query(value = """
             SELECT id FROM videos
-            WHERE tagged_at IS NULL AND is_available
+            WHERE tagged_at IS NULL AND is_available AND tag_attempts < :maxFailedAttempts
             ORDER BY tag_failed_at NULLS FIRST, created_at, id
             LIMIT :limit
             """, nativeQuery = true)
-    List<Long> findTaggingTargetIds(@Param("limit") int limit);
+    List<Long> findTaggingTargetIds(@Param("limit") int limit, @Param("maxFailedAttempts") int maxFailedAttempts);
+
+    /** since 이후에 태깅됐거나 태깅에 실패한 영상 수 (하루 처리량 상한 계산용). 영상 단위로 센다. */
+    @Query(value = """
+            SELECT count(*) FROM videos
+            WHERE tagged_at >= CAST(:since AS timestamptz) OR tag_failed_at >= CAST(:since AS timestamptz)
+            """, nativeQuery = true)
+    long countTaggingActivitySince(@Param("since") java.time.Instant since);
 
     /** topics 배열에 주제가 들어 있는 영상 (GIN 인덱스를 탈 수 있는 topics @> ARRAY[...] 형태). */
     @Query(value = "SELECT * FROM videos WHERE topics @> ARRAY[CAST(:topic AS text)]", nativeQuery = true)
