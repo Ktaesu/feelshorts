@@ -14,8 +14,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 /**
  * 보안 설정. 관리자 화면(/admin/**)만 HTTP Basic + CSRF 로 보호하고, 나머지 경로는 지금은 열어 둔다
@@ -39,9 +37,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Basic 은 브라우저가 자격 증명을 자동으로 보내므로 CSRF 보호를 끄지 않는다.
                 // 화면은 /admin/api/csrf 에서 받은 토큰을 X-XSRF-TOKEN 헤더로 보낸다.
-                .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));
+                // spa(): 토큰을 읽을 수 있는 쿠키(XSRF-TOKEN)에 두고 평문으로 비교한다. 쿠키는 응답마다 갱신된다.
+                .csrf(csrf -> csrf.spa());
         return http.build();
     }
 

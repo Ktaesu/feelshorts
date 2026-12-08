@@ -1,10 +1,12 @@
 package com.feelshorts.admin;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.feelshorts.TestcontainersConfiguration;
@@ -68,6 +70,15 @@ class AdminSecurityIT {
     void postWithCsrfTokenPassesSecurity() throws Exception {
         mvc.perform(post("/admin/anything").with(httpBasic("admin", PASSWORD)).with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminPageNeedsLoginAndIsServedAfterwards() throws Exception {
+        mvc.perform(get("/admin/")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/").with(httpBasic("admin", PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("Feelshorts 검수")));
     }
 
     @Test
