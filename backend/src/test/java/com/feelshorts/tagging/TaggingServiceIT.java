@@ -210,6 +210,53 @@ class TaggingServiceIT {
     }
 
     @Test
+    void collectionTimeNeedsReviewGoesToPendingEvenWhenConfidenceIsLow() {
+        Video v0 = save("longlow00001", "길이 확인 저확신");
+        v0.setDuration(120);
+        v0.setNeedsReview(true);
+        videos.saveAndFlush(v0);
+        var m = TagResponses.valid();
+        m.put("role_confidence", 0.4);
+        m.put("topics", List.of());
+        client.will("longlow00001", TagResponses.json(m)); // 모델은 needs_review=false, 저확신도
+
+        BatchResult result = service.runBatch();
+
+        assertThat(result.tagged()).isEqualTo(1); // 실제로 태깅이 적용됐는지
+        Video v = reload("longlow00001");
+        assertThat(v.getReviewStatus()).isEqualTo("pending"); // 거절 탭으로 빠지지 않는다
+        assertThat(v.isNeedsReview()).isTrue();
+    }
+
+    @Test
+    void lowConfidenceWithoutCollectionFlagIsStillRejected() {
+        save("shortlow0001", "짧은 저확신");
+        var m = TagResponses.valid();
+        m.put("role_confidence", 0.4);
+        m.put("topics", List.of());
+        client.will("shortlow0001", TagResponses.json(m));
+
+        service.runBatch();
+
+        assertThat(reload("shortlow0001").getReviewStatus()).isEqualTo("rejected");
+    }
+
+    @Test
+    void collectionTimeNeedsReviewFlagSurvivesTaggingThatSaysFalse() {
+        Video v0 = save("longclip0001", "길이 확인 영상");
+        v0.setDuration(120);
+        v0.setNeedsReview(true); // 수집 단계의 61~180초 표시
+        videos.saveAndFlush(v0);
+        client.will("longclip0001", TagResponses.json(TagResponses.valid())); // 모델은 needs_review=false
+
+        service.runBatch();
+
+        Video v = reload("longclip0001");
+        assertThat(v.getTaggedAt()).isNotNull();
+        assertThat(v.isNeedsReview()).isTrue();
+    }
+
+    @Test
     void unsafeAndNeedsReviewAreKeptAndGoToPending() {
         save("unsafe00001", "위험 의심");
         var m = TagResponses.valid();

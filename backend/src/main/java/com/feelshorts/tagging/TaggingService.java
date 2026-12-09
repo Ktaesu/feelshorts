@@ -162,7 +162,7 @@ public class TaggingService {
 
     private void applyResult(Video v, TagResult r) {
         boolean excludeCandidate = v.isExcludeCandidate() || excludeDetector.matches(v.getTitle(), v.getChannel());
-        TaggingPolicy.Decision d = policy.decide(r, excludeCandidate);
+        TaggingPolicy.Decision d = policy.decide(r, excludeCandidate, v.isNeedsReview());
 
         v.setRole(r.role());
         v.setSecondaryRole(r.secondaryRole());
@@ -177,7 +177,8 @@ public class TaggingService {
         v.setTagReason(r.reason());
         v.setUnsafe(r.unsafe());
         v.setUnsafeReasons(new ArrayList<>(r.unsafeReasons()));
-        v.setNeedsReview(r.needsReview());
+        // 태깅은 처음 한 번만 하므로(tagged_at 이 비어 있을 때) 지금 true 인 값은 수집 단계의 길이 확인 표시다. 모델 판정으로 지우지 않는다.
+        v.setNeedsReview(r.needsReview() || v.isNeedsReview());
         v.setNeedsReviewReasons(new ArrayList<>(r.needsReviewReasons()));
         v.setPromotional(r.promotional());
         // 제외 판정은 삭제하지 않고 표시와 관심사 keywords 를 보존한다 (8-4 9번). 승인 경로는 pending.

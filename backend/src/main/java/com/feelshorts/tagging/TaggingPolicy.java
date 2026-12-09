@@ -38,6 +38,14 @@ public class TaggingPolicy {
 
     /** @param excludeCandidate 제목·채널명 키워드 규칙에 걸렸는지 (8-4 10번) */
     public Decision decide(TagResult r, boolean excludeCandidate) {
+        return decide(r, excludeCandidate, false);
+    }
+
+    /**
+     * @param collectionNeedsReview 수집 단계에서 이미 검수 필요로 표시된 영상인지 (61~180초 길이 확인).
+     *                              모델이 needs_review=false 라고 해도 검수 대기(pending)로 보낸다.
+     */
+    public Decision decide(TagResult r, boolean excludeCandidate, boolean collectionNeedsReview) {
         List<String> topics = new ArrayList<>();
         Map<String, Double> topicConfidences = new LinkedHashMap<>();
         BigDecimal finalConfidence = r.roleConfidence();
@@ -52,10 +60,11 @@ public class TaggingPolicy {
             }
         }
         return new Decision(List.copyOf(topics), Map.copyOf(topicConfidences), finalConfidence,
-                reviewStatus(r, excludeCandidate, finalConfidence));
+                reviewStatus(r, excludeCandidate, collectionNeedsReview, finalConfidence));
     }
 
-    private String reviewStatus(TagResult r, boolean excludeCandidate, BigDecimal finalConfidence) {
+    private String reviewStatus(TagResult r, boolean excludeCandidate, boolean collectionNeedsReview,
+                               BigDecimal finalConfidence) {
         // 확신도와 무관하게 검수 대기로 보내는 경우 (6-4 표). 폐기(확신도 0.5 미만)보다 우선한다.
         //  - 제외 판정·제외 후보: 삭제하지 않고 검수 큐 "제외 후보" 탭에 올린다 (8-4 9·10번)
         //  - unsafe(피드에서만 제외, 5-1), needs_review(5-2), 광고성, 학습(7-6)
@@ -64,6 +73,7 @@ public class TaggingPolicy {
                 || excludeCandidate
                 || r.unsafe()
                 || r.needsReview()
+                || collectionNeedsReview
                 || r.promotional()
                 || ROLE_STUDY.equals(r.role())
                 || props.reviewAlwaysFormats().contains(r.format());
