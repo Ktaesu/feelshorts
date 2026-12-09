@@ -210,6 +210,9 @@ public class HttpYouTubeApi implements YouTubeApi {
         var future = http.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         try {
             return future.get(props.retry().readTimeout().toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            future.cancel(true); // 대기가 중단돼도 진행 중인 요청은 남기지 않는다
+            throw e;
         } catch (java.util.concurrent.TimeoutException e) {
             future.cancel(true);
             throw new java.net.http.HttpTimeoutException("응답 수신 시간 초과");

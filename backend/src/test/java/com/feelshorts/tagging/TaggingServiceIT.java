@@ -220,8 +220,9 @@ class TaggingServiceIT {
         m.put("topics", List.of());
         client.will("longlow00001", TagResponses.json(m)); // 모델은 needs_review=false, 저확신도
 
-        service.runBatch();
+        BatchResult result = service.runBatch();
 
+        assertThat(result.tagged()).isEqualTo(1); // 실제로 태깅이 적용됐는지
         Video v = reload("longlow00001");
         assertThat(v.getReviewStatus()).isEqualTo("pending"); // 거절 탭으로 빠지지 않는다
         assertThat(v.isNeedsReview()).isTrue();
