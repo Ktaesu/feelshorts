@@ -23,6 +23,11 @@ class ExcludeKeywordMatcherTest {
     }
 
     @Test
+    void ignoresTabsAndLineBreaks() {
+        assertThat(matcher.matches("제목", "채널", "리그\n오브\t레전드")).isTrue();
+    }
+
+    @Test
     void emotionalVideoWithoutKeywordsIsNotCandidate() {
         assertThat(matcher.matches("아버지의 마지막 도시락", "감동 채널", "눈물이 났어요")).isFalse();
         assertThat(matcher.matches((String) null, null, null)).isFalse();

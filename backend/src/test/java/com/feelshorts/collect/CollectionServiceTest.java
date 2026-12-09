@@ -184,6 +184,20 @@ class CollectionServiceTest {
     }
 
     @Test
+    void channelLimitStaysCorrectWhenAnIdLessVideoIsSavedBetweenIdVideos() {
+        // (UCaaa, 이름) -> (id 없음, 이름) -> (UCaaa, 이름): 둘째 저장이 UCaaa 집계에도 들어가므로 셋째는 상한(2)에 걸린다
+        api.search("q", "same0000001", "same0000002", "same0000003")
+                .video(good("same0000001").channelId("UCaaa").channelTitle("이름").build())
+                .video(good("same0000002").channelId(null).channelTitle("이름").build())
+                .video(good("same0000003").channelId("UCaaa").channelTitle("이름").build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved).containsKeys("same0000001", "same0000002").doesNotContainKey("same0000003");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
+    }
+
+    @Test
     void fetchesInChunksOfAtMost50() {
         List<String> ids = new ArrayList<>();
         for (int i = 0; i < 120; i++) {

@@ -191,7 +191,11 @@ public class CollectionService {
             report.duplicatesInDb++; // 조회와 저장 사이에 다른 실행이 넣었다
             return false;
         }
-        if (limit > 0 && channelKey != null) channelCounts.put(channelKey, count + 1);
+        if (limit > 0 && channelKey != null) {
+            channelCounts.put(channelKey, count + 1);
+            // channel_id 없는 행은 같은 이름의 id 있는 채널 집계에도 들어간다. 캐시한 값이 SQL 집계와 어긋나지 않게 비운다.
+            if (video.getChannelId() == null) channelCounts.keySet().removeIf(k -> !k.equals(channelKey));
+        }
         report.saved++;
         if (video.isExcludeCandidate()) report.excludeCandidates++;
         if (video.isNeedsReview()) report.needsHumanCheck++;
