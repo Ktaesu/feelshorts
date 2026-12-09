@@ -118,8 +118,16 @@ class CollectionDbTest {
 
         assertThat(store.findExistingYoutubeIds(List.of("store000001", "store000002"))).containsExactly("store000001");
         assertThat(store.findExistingYoutubeIds(List.of())).isEmpty();
-        assertThat(store.countByChannel("채널A")).isEqualTo(1);
-        assertThat(store.countByChannel("채널B")).isZero();
+        assertThat(store.countByChannel(null, "채널A")).isEqualTo(1);   // channel_id 없는 기존 행은 이름으로 센다
+        assertThat(store.countByChannel(null, "채널B")).isZero();
+        Video withId = new Video("store000003", "id 있는 영상");
+        withId.setChannel("채널C");
+        withId.setChannelId("UCccc");
+        assertThat(store.saveNew(withId)).isTrue();
+        assertThat(videos.findByYoutubeId("store000003").orElseThrow().getChannelId()).isEqualTo("UCccc");
+        assertThat(store.countByChannel("UCccc", "채널C")).isEqualTo(1);
+        assertThat(store.countByChannel("UCccc", "다른이름")).isEqualTo(1);   // 이름이 달라도 id 가 같으면 같은 채널
+        assertThat(store.countByChannel("UCzzz", "채널C")).isZero();         // 이름만 같은 다른 채널은 세지 않는다
         assertThat(store.saveNew(new Video("store000001", "같은 id"))).isFalse(); // 예외 대신 false
     }
 

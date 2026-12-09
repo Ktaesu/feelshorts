@@ -34,7 +34,7 @@ class CollectionServiceTest {
     }
 
     private static YouTubeVideo.Builder good(String id) {
-        return YouTubeVideo.builder(id).title("감동 영상 " + id).channelTitle("채널-" + id);
+        return YouTubeVideo.builder(id).title("감동 영상 " + id).channelId("UC-" + id).channelTitle("채널-" + id);
     }
 
     @Test
@@ -155,15 +155,32 @@ class CollectionServiceTest {
     void channelLimitCountsExistingAndNewVideos() {
         store.existing("old00000001", "같은채널");
         api.search("q", "same0000001", "same0000002", "same0000003")
-                .video(good("same0000001").channelTitle("같은채널").build())
-                .video(good("same0000002").channelTitle("같은채널").build())
-                .video(good("same0000003").channelTitle("같은채널").build());
+                .video(good("same0000001").channelId("UCsame").channelTitle("같은채널").build())
+                .video(good("same0000002").channelId("UCsame").channelTitle("같은채널").build())
+                .video(good("same0000003").channelId("UCsame").channelTitle("같은채널").build());
 
         CollectionReport report = service(List.of("q"), 5, 2).run();
 
         // 기존 1개 + 새 1개 = 2개(상한). 나머지는 채널 상한으로 탈락
         assertThat(store.saved).containsKeys("old00000001", "same0000001").doesNotContainKeys("same0000002", "same0000003");
         assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 2);
+    }
+
+    @Test
+    void channelLimitUsesChannelIdNotName() {
+        // 이름이 같아도 channelId 가 다르면 다른 채널이다. 같은 id 는 이름이 달라도 한 채널이다.
+        store.existing("old00000001", "UCaaa", "같은이름");
+        store.existing("old00000002", "UCaaa", "같은이름");
+        api.search("q", "othr0000001", "same0000001", "same0000002")
+                .video(good("othr0000001").channelId("UCbbb").channelTitle("같은이름").build())
+                .video(good("same0000001").channelId("UCaaa").channelTitle("바뀐이름").build())
+                .video(good("same0000002").channelId("UCbbb").channelTitle("같은이름").build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved).containsKeys("othr0000001", "same0000002").doesNotContainKey("same0000001");
+        assertThat(store.saved.get("othr0000001").getChannelId()).isEqualTo("UCbbb");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
     }
 
     @Test
