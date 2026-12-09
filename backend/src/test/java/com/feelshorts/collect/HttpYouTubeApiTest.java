@@ -32,6 +32,7 @@ class HttpYouTubeApiTest {
     private final List<String> keyHeaders = new CopyOnWriteArrayList<>();
     /** 요청 번호(1부터)를 받아 {상태 코드, 본문} 을 돌려준다. */
     private volatile Function<Integer, Object[]> responder = n -> new Object[] {200, "{}"};
+    private volatile boolean stallBody;
     private final List<Duration> sleeps = new ArrayList<>();
     private FakeLedger ledger = new FakeLedger(8000);
 
@@ -41,6 +42,14 @@ class HttpYouTubeApiTest {
         server.createContext("/", ex -> {
             requestUris.add(ex.getRequestURI().toString());
             keyHeaders.add(ex.getRequestHeaders().getFirst("x-goog-api-key"));
+            if (stallBody) { // 헤더는 보내고 본문은 멈춘다
+                ex.sendResponseHeaders(200, 100);
+                ex.getResponseBody().write("{\"it".getBytes(StandardCharsets.UTF_8));
+                ex.getResponseBody().flush();
+                try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
+                ex.close();
+                return;
+            }
             Object[] r = responder.apply(requestUris.size());
             byte[] body = ((String) r[1]).getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
@@ -48,6 +57,7 @@ class HttpYouTubeApiTest {
             ex.getResponseBody().write(body);
             ex.close();
         });
+        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool()); // 본문이 멈춘 요청이 다음 요청을 막지 않게 한다
         server.start();
     }
 
@@ -140,6 +150,19 @@ class HttpYouTubeApiTest {
     }
 
     // ---- 재시도와 실패 ----
+
+    @Test
+    void bodyThatStallsAfterHeadersTimesOutAndIsRetried() {
+        stallBody = true;
+        HttpYouTubeApi stalled = new HttpYouTubeApi(
+                TestProps.forServer("http://127.0.0.1:" + server.getAddress().getPort(), KEY, Duration.ofMillis(300)),
+                ledger, sleeps::add, JsonMapper.builder().build());
+
+        assertThatThrownBy(() -> stalled.searchVideoIds("q"))
+                .isInstanceOf(YouTubeApiException.class).hasMessageContaining("3회");
+        assertThat(requestUris).hasSize(3);
+        assertThat(sleeps).hasSize(2);
+    }
 
     @Test
     void truncatedJsonIsRetriedThenSucceeds() {

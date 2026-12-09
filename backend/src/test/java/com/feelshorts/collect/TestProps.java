@@ -23,12 +23,16 @@ final class TestProps {
 
     /** 로컬 가짜 서버용: 재시도 대기 2번(총 3회 시도), 예산 8,000. */
     static CollectProperties forServer(String baseUrl, String apiKey) {
+        return forServer(baseUrl, apiKey, Duration.ofSeconds(5));
+    }
+
+    static CollectProperties forServer(String baseUrl, String apiKey, Duration readTimeout) {
         return new CollectProperties(
                 false, false, "0 0 4 * * *", "Asia/Seoul", apiKey, baseUrl, "KR", "ko",
                 List.of(), List.of(), 20, 5, 30, 3,
                 new CollectProperties.Quota(10_000, 8000, 100, 1),
                 new CollectProperties.Retry(List.of(Duration.ofSeconds(5), Duration.ofSeconds(15)),
-                        Duration.ofSeconds(2), Duration.ofSeconds(5)),
+                        Duration.ofSeconds(2), readTimeout),
                 new CollectProperties.Filter(8, 180, 60, 50_000, 0.01, 50, 2),
                 new CollectProperties.ExcludeKeywords(List.of(), List.of(), List.of()));
     }

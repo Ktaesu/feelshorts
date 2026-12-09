@@ -72,6 +72,7 @@ public class CollectionService {
 
     private void execute(CollectionReport report) {
         Set<String> seen = new HashSet<>();
+        Set<String> counted = new HashSet<>(); // 후보 수 집계용. 조회 실패로 seen 에서 빠졌다가 다시 만나도 한 번만 센다
         Map<String, Long> channelCounts = new HashMap<>();
         int consecutiveFailures = 0;
 
@@ -103,7 +104,7 @@ public class CollectionService {
                 List<String> ids = isSearch ? api.searchVideoIds(source.key) : api.playlistVideoIds(source.key);
                 int savedBefore = report.saved;
                 try {
-                    process(ids, seen, channelCounts, report);
+                    process(ids, seen, counted, channelCounts, report);
                 } finally {
                     // 검색 자체는 쿼터를 썼으므로 처리 중 멈춰도 기록한다 (같은 검색을 다시 돌리지 않게)
                     searchLog.record(source.kind, source.key, cost, ids.size(), report.saved - savedBefore);
@@ -125,14 +126,15 @@ public class CollectionService {
     }
 
     /** 후보 id 들을 중복 제거 → 조회 → 필터 → 저장한다. */
-    private void process(List<String> ids, Set<String> seen, Map<String, Long> channelCounts, CollectionReport report) {
+    private void process(List<String> ids, Set<String> seen, Set<String> counted, Map<String, Long> channelCounts,
+                         CollectionReport report) {
         List<String> fresh = new ArrayList<>();
         for (String id : ids) {
             if (!seen.add(id)) {
                 report.duplicatesInRun++;
             } else {
                 fresh.add(id);
-                report.candidates++;
+                if (counted.add(id)) report.candidates++;
             }
         }
         Set<String> existing = store.findExistingYoutubeIds(fresh);

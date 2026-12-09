@@ -158,7 +158,7 @@ public class HttpYouTubeApi implements YouTubeApi {
             String failure;
             int status = 0;
             try {
-                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse<String> response = send(request);
                 status = response.statusCode();
                 if (status == 200) {
                     try {
@@ -199,6 +199,25 @@ public class HttpYouTubeApi implements YouTubeApi {
                 Thread.currentThread().interrupt();
                 throw new YouTubeApiException("재시도 대기 중 중단됐다: " + path, 0, e);
             }
+        }
+    }
+
+    /**
+     * 응답 본문을 다 받을 때까지 readTimeout 안에 끝나야 한다. HttpRequest.timeout 은 응답 헤더까지만 적용되므로
+     * 본문이 중간에 멈추는 경우를 위해 전체에 기한을 둔다. 넘기면 요청을 취소하고 IOException 으로 재시도 경로에 태운다.
+     */
+    private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
+        var future = http.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        try {
+            return future.get(props.retry().readTimeout().toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            future.cancel(true);
+            throw new java.net.http.HttpTimeoutException("응답 수신 시간 초과");
+        } catch (java.util.concurrent.ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException io) throw io;
+            if (cause instanceof RuntimeException re) throw re;
+            throw new IOException(cause);
         }
     }
 

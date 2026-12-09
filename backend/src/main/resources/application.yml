@@ -41,7 +41,7 @@ feelshorts:
     cron: "0 0 4 * * *"         # 매일 04:00 (zone 기준)
     zone: Asia/Seoul
     api-key: ${YOUTUBE_API_KEY:}   # 환경변수(.env)에서만 읽는다. 값을 여기나 코드에 쓰지 않는다
-    max-search-calls-per-run: 20   # search.list 100유닛 x 20 = 2,000유닛. 쿼터 하루 10,000유닛
+    max-search-calls-per-run: 20   # 검색어(소스) 20개까지 시도. 재시도 포함 실제 사용량은 아래 daily-budget 이 막는다 (search.list 1회 100유닛, 하루 10,000유닛)
     quota:
       daily-budget: 8000        # 수집이 하루에 쓸 상한. 나머지는 갱신 배치(videos.list) 몫
     # 장면·상황 검색어. 일회성 수집용이라 한 번 쓴 검색어는 search-cooldown-days(30일) 동안 다시 쓰지 않는다.

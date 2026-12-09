@@ -25,7 +25,7 @@ public record CollectProperties(
         @DefaultValue List<String> queries,
         /** 업로드 재생목록(UU...)이나 큐레이션 재생목록 id. 호출당 1유닛. */
         @DefaultValue List<String> playlists,
-        /** 한 번 실행의 search.list 호출 상한 (호출당 100유닛). */
+        /** 한 번 실행에서 search.list 를 시도하는 검색어 수 상한 (소스 단위). 일시 오류 재시도는 세지 않고, 재시도까지 포함한 실제 사용량은 하루 쿼터 예산(quota.daily-budget)이 막는다. */
         @DefaultValue("20") int maxSearchCallsPerRun,
         @DefaultValue("5") int maxPlaylistCallsPerRun,
         /** 이 기간 안에 이미 쓴 검색어·재생목록은 건너뛴다. 0 이면 건너뛰지 않는다. */

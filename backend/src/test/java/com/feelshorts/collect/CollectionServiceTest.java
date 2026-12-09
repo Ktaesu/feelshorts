@@ -342,6 +342,7 @@ class CollectionServiceTest {
                 new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(report.failedSources).isEqualTo(1);
+        assertThat(report.candidates).isEqualTo(2); // A 를 두 번 만나도 고유 후보는 2개
         assertThat(store.saved.keySet()).containsExactlyInAnyOrder("a0000000001", "a0000000002");
     }
 
