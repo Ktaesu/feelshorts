@@ -134,6 +134,11 @@ public class Video {
     @Column(name = "tag_model")
     private String tagModel;
 
+    /** 사람이 처음 태그를 고치기 전의 AI 판정 (V3). 고친 적이 없으면 null. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "tag_original", columnDefinition = "jsonb")
+    private Map<String, Object> tagOriginal;
+
     protected Video() {
     }
 
@@ -204,6 +209,8 @@ public class Video {
     public void setTagLastError(String tagLastError) { this.tagLastError = tagLastError; }
     public String getTagModel() { return tagModel; }
     public void setTagModel(String tagModel) { this.tagModel = tagModel; }
+    public Map<String, Object> getTagOriginal() { return tagOriginal; }
+    public void setTagOriginal(Map<String, Object> tagOriginal) { this.tagOriginal = tagOriginal; }
     public boolean isAvailable() { return available; }
     public void setAvailable(boolean available) { this.available = available; }
 }

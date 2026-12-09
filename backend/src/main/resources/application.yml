@@ -34,3 +34,10 @@ feelshorts:
       game: [롤, 리그오브레전드, LCK, 프로게이머, 쇼메이커, 페이커, 스트리머 클립]
       fandom: [직캠, 비하인드, 컴백, 팬싸, 팬미팅, 프리뷰, 티저, 예고]
       politics: [대통령, 국회, 의원, 헌재, 탄핵, 선거, 정당]
+
+# 검수 도구 (관리자 화면 /admin/ 과 API /admin/api). 기본 꺼짐: 꺼져 있으면 /admin/** 은 404.
+# 켜기: FEELSHORTS_ADMIN_ENABLED=true + ADMIN_PASSWORD(16자 이상, 부족하면 기동 실패). HTTPS 위에서만 쓴다.
+  admin:
+    enabled: false
+    username: admin
+    password: ${ADMIN_PASSWORD:}   # 환경변수에서만 읽는다. 값을 여기나 코드에 쓰지 않는다

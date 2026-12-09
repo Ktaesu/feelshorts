@@ -33,6 +33,39 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
             """, nativeQuery = true)
     long countTaggingActivitySince(@Param("since") java.time.Instant since);
 
+    /**
+     * 검수 화면 탭의 영상 (tab 은 {@link ReviewTab#key()}). 태깅된 영상만 나온다.
+     * pending 상태는 제외 후보 > 위험·검수필요 > 일반 순으로 한 탭에만 들어가고, 일반 대기는 확신도 높은 순이다.
+     */
+    @Query(value = """
+            SELECT * FROM videos
+            WHERE tagged_at IS NOT NULL AND (
+                  (:tab = 'pending'  AND review_status = 'pending'
+                        AND NOT excluded AND NOT exclude_candidate AND NOT unsafe AND NOT needs_review)
+               OR (:tab = 'exclude'  AND review_status = 'pending' AND (excluded OR exclude_candidate))
+               OR (:tab = 'risk'     AND review_status = 'pending'
+                        AND NOT excluded AND NOT exclude_candidate AND (unsafe OR needs_review))
+               OR (:tab = 'approved' AND review_status = 'approved')
+               OR (:tab = 'rejected' AND review_status = 'rejected'))
+            ORDER BY CASE WHEN :tab = 'pending' THEN confidence END DESC NULLS LAST, updated_at DESC, id DESC
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<Video> findByReviewTab(@Param("tab") String tab, @Param("limit") int limit, @Param("offset") long offset);
+
+    /** {@link #findByReviewTab} 와 같은 조건의 개수. */
+    @Query(value = """
+            SELECT count(*) FROM videos
+            WHERE tagged_at IS NOT NULL AND (
+                  (:tab = 'pending'  AND review_status = 'pending'
+                        AND NOT excluded AND NOT exclude_candidate AND NOT unsafe AND NOT needs_review)
+               OR (:tab = 'exclude'  AND review_status = 'pending' AND (excluded OR exclude_candidate))
+               OR (:tab = 'risk'     AND review_status = 'pending'
+                        AND NOT excluded AND NOT exclude_candidate AND (unsafe OR needs_review))
+               OR (:tab = 'approved' AND review_status = 'approved')
+               OR (:tab = 'rejected' AND review_status = 'rejected'))
+            """, nativeQuery = true)
+    long countByReviewTab(@Param("tab") String tab);
+
     /** topics 배열에 주제가 들어 있는 영상 (GIN 인덱스를 탈 수 있는 topics @> ARRAY[...] 형태). */
     @Query(value = "SELECT * FROM videos WHERE topics @> ARRAY[CAST(:topic AS text)]", nativeQuery = true)
     List<Video> findByTopic(@Param("topic") String topic);

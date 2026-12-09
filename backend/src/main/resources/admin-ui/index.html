@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feelshorts 검수</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1c1c1a; --mute:#6b6b66; --line:#dcdcd6; --ok:#1b7f4b; --no:#b3261e; --accent:#3b5bdb; --warn:#9a6700; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --card:#1f1f1d; --ink:#ececea; --mute:#a0a09a; --line:#34342f; --ok:#4cc38a; --no:#f2736b; --accent:#8da2ff; --warn:#e3b341; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:1; }
+  header h1 { font-size:15px; margin:0 12px 0 0; }
+  .tab { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:999px; padding:4px 12px; cursor:pointer; font:inherit; }
+  .tab[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .tab .n { opacity:.75; margin-left:4px; }
+  main { display:flex; flex-wrap:wrap; gap:20px; padding:16px; max-width:1100px; margin:0 auto; }
+  .player { width:315px; flex:none; }
+  .frame { width:315px; height:560px; background:#000; border-radius:10px; overflow:hidden; }
+  .frame iframe { width:100%; height:100%; border:0; }
+  .panel { flex:1; min-width:320px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:16px; margin:0 0 2px; }
+  .sub { color:var(--mute); margin-bottom:10px; }
+  .badges { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .badge { border-radius:6px; padding:1px 8px; font-size:12px; border:1px solid var(--line); }
+  .badge.bad { color:var(--no); border-color:var(--no); }
+  .badge.warn { color:var(--warn); border-color:var(--warn); }
+  .grid { display:grid; grid-template-columns:100px 1fr; gap:8px 10px; align-items:center; margin-top:12px; }
+  .grid label { color:var(--mute); }
+  select, input[type=text] { width:100%; font:inherit; padding:4px 6px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; }
+  .topics label { margin-right:12px; color:var(--ink); white-space:nowrap; }
+  .reason { margin-top:12px; padding:8px 10px; background:var(--bg); border-radius:6px; white-space:pre-wrap; }
+  ul.evidence { margin:6px 0 0; padding-left:18px; color:var(--mute); }
+  .actions { display:flex; gap:8px; margin-top:16px; }
+  button.act { flex:1; padding:10px; font:inherit; font-weight:600; border-radius:8px; border:0; cursor:pointer; color:#fff; }
+  button.ok { background:var(--ok); } button.no { background:var(--no); } button.skip { background:transparent; color:var(--ink); border:1px solid var(--line); flex:.6; }
+  button:disabled { opacity:.5; cursor:default; }
+  .keys { color:var(--mute); font-size:12px; margin-top:8px; }
+  #msg { min-height:20px; margin-top:8px; color:var(--no); }
+  .empty { padding:60px 16px; text-align:center; color:var(--mute); width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Feelshorts 검수</h1>
+  <nav id="tabs" role="tablist"></nav>
+</header>
+<main id="main"></main>
+
+<script>
+'use strict';
+// 허용 값 목록: TagVocabulary.java 와 같게 유지한다 (서버가 최종 검증한다).
+const ROLES = ['눈물','위로','힐링','웃음','동기부여','학습'];
+const TOPICS = ['공부','관계','가족','번아웃'];
+const FORMATS = ['드라마','예능','아이돌','애니메이션','음악','동물','강연·토크','기타'];
+const STAGES = ['시작','집중','실천'];
+const TABS = [['pending','검수 대기'],['exclude','제외 후보'],['risk','위험·검수필요'],['approved','승인'],['rejected','거절']];
+const UNSAFE_REASONS = {1:'자해 미화',2:'조롱',3:'몰아붙이는 말',4:'위험 부추김',5:'불안을 키우는 정보'};
+const REVIEW_REASONS = {1:'죽음·질병·학대 소재 눈물',2:'일침·쓴소리·분노'};
+
+let tab = 'pending', queue = [], idx = 0, busy = false;
+
+const $ = (sel) => document.querySelector(sel);
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e[k] = v;
+  }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+function cookie(name) {
+  const m = document.cookie.split('; ').find(c => c.startsWith(name + '='));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
+}
+async function api(path, opts = {}) {
+  const res = await fetch('/admin/api' + path, { credentials: 'same-origin', ...opts });
+  if (!res.ok) {
+    let message = res.status + ' ' + res.statusText;
+    try { message = (await res.json()).message || message; } catch (_) {}
+    throw new Error(message);
+  }
+  return res.json();
+}
+async function csrfToken() {
+  let t = cookie('XSRF-TOKEN');
+  if (!t) { await api('/csrf'); t = cookie('XSRF-TOKEN'); }
+  return t;
+}
+function say(text) { const m = $('#msg'); if (m) m.textContent = text || ''; }
+
+async function loadCounts() {
+  const counts = await api('/queue/counts');
+  const nav = $('#tabs'); nav.replaceChildren();
+  for (const [key, label] of TABS) {
+    const b = el('button', { class: 'tab', role: 'tab', type: 'button' }, label, el('span', { class: 'n', text: String(counts[key] ?? 0) }));
+    b.setAttribute('aria-selected', String(key === tab));
+    b.onclick = () => { tab = key; load(); };
+    nav.append(b);
+  }
+}
+async function load() {
+  try {
+    await loadCounts();
+    const page = await api('/videos?tab=' + tab + '&size=20&page=0');
+    queue = page.items; idx = 0;
+    render();
+  } catch (e) { $('#main').replaceChildren(el('div', { class: 'empty', text: '불러오지 못했다: ' + e.message })); }
+}
+
+function select(options, value, allowEmpty) {
+  const s = el('select');
+  if (allowEmpty) s.append(el('option', { value: '', text: '(없음)' }));
+  for (const o of options) s.append(el('option', { value: o, text: o }));
+  s.value = value ?? '';
+  return s;
+}
+function pct(x) { return x == null ? '-' : x.toFixed(2); }
+
+function render() {
+  const main = $('#main'); main.replaceChildren();
+  if (queue.length === 0) { main.append(el('div', { class: 'empty', text: '이 탭에는 영상이 없다.' })); return; }
+  const v = queue[idx];
+
+  // 영상 임베드: youtubeId 는 형식을 확인한 뒤에만 URL 에 넣는다.
+  const frame = el('div', { class: 'frame' });
+  if (/^[\w-]{6,32}$/.test(v.youtubeId)) {
+    frame.append(el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + v.youtubeId + '?rel=0&playsinline=1',
+      allow: 'encrypted-media; picture-in-picture', allowFullscreen: true, title: v.title }));
+  }
+  const player = el('div', { class: 'player' }, frame,
+    el('div', { class: 'keys', text: (idx + 1) + ' / ' + queue.length + ' · ' + v.youtubeId }));
+
+  const badges = el('div', { class: 'badges' });
+  if (v.unsafe) badges.append(el('span', { class: 'badge bad', text: 'unsafe: ' + (v.unsafeReasons.map(n => UNSAFE_REASONS[n] || n).join(', ') || '-') }));
+  if (v.needsReview) badges.append(el('span', { class: 'badge warn', text: '검수 필요: ' + (v.needsReviewReasons.map(n => REVIEW_REASONS[n] || n).join(', ') || '-') }));
+  if (v.promotional) badges.append(el('span', { class: 'badge warn', text: '광고성' }));
+  if (v.excluded) badges.append(el('span', { class: 'badge bad', text: '모델 제외 판정' + (v.excludeReason ? ': ' + v.excludeReason : '') }));
+  if (v.excludeCandidate) badges.append(el('span', { class: 'badge warn', text: '제외 후보(키워드)' }));
+  if (v.edited) badges.append(el('span', { class: 'badge', text: '고친 적 있음' }));
+  badges.append(el('span', { class: 'badge', text: '상태: ' + v.reviewStatus }));
+
+  const role = select(ROLES, v.role, true), secondary = select(ROLES, v.secondaryRole, true);
+  const format = select(FORMATS, v.format, true), stage = select(STAGES, v.flowStage, true);
+  const keywords = el('input', { type: 'text', value: v.keywords.join(', '), placeholder: '쉼표로 구분, 최대 3개' });
+  const topicBox = el('div', { class: 'topics' });
+  const topicChecks = TOPICS.map(t => {
+    const c = el('input', { type: 'checkbox', value: t, checked: v.topics.includes(t) });
+    const conf = v.topicConfidences[t];
+    topicBox.append(el('label', {}, c, ' ' + t + (conf != null ? ' ' + conf.toFixed(2) : '')));
+    return c;
+  });
+
+  const grid = el('div', { class: 'grid' },
+    el('label', { text: '역할' }), role,
+    el('label', { text: '차선 역할' }), secondary,
+    el('label', { text: '형식' }), format,
+    el('label', { text: '주제' }), topicBox,
+    el('label', { text: '흐름 단계' }), stage,
+    el('label', { text: '키워드' }), keywords);
+
+  const evidence = el('ul', { class: 'evidence' });
+  for (const e of v.evidence) evidence.append(el('li', { text: e }));
+
+  const collect = () => ({
+    role: role.value || null, secondaryRole: secondary.value || null, format: format.value || null,
+    flowStage: stage.value || null,
+    topics: topicChecks.filter(c => c.checked).map(c => c.value),
+    keywords: keywords.value.split(',').map(s => s.trim()).filter(Boolean)
+  });
+  const approve = el('button', { class: 'act ok', type: 'button', text: '승인 (A)' });
+  const reject = el('button', { class: 'act no', type: 'button', text: '거절 (R)' });
+  const skip = el('button', { class: 'act skip', type: 'button', text: '건너뛰기 (→)' });
+  approve.onclick = () => submit(v, 'approved', collect());
+  reject.onclick = () => submit(v, 'rejected', collect());
+  skip.onclick = () => next();
+
+  const panel = el('div', { class: 'panel' },
+    el('h2', { text: v.title }),
+    el('div', { class: 'sub', text: (v.channel || '채널 없음') + ' · ' + (v.duration ?? '?') + '초' }),
+    badges,
+    el('div', { text: '확신도 ' + pct(v.confidence) + ' (역할 ' + pct(v.roleConfidence) + ')' }),
+    grid,
+    v.tagReason ? el('div', { class: 'reason', text: v.tagReason }) : null,
+    v.evidence.length ? evidence : null,
+    el('div', { class: 'actions' }, approve, reject, skip),
+    el('div', { id: 'msg' }),
+    el('div', { class: 'keys', text: '단축키: A 승인 · R 거절 · → 건너뛰기 (입력창에 커서가 있으면 동작하지 않음)' }));
+  main.append(player, panel);
+}
+
+function next() {
+  if (queue.length === 0) return;
+  idx = (idx + 1) % queue.length;
+  render();
+}
+
+async function submit(v, status, edits) {
+  if (busy) return;
+  busy = true; say('');
+  document.querySelectorAll('button.act').forEach(b => b.disabled = true);
+  try {
+    const token = await csrfToken();
+    await api('/videos/' + v.id + '/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ status, edits })
+    });
+    queue.splice(idx, 1);              // 처리한 영상은 이 탭에서 빠진다
+    if (idx >= queue.length) idx = 0;
+    await loadCounts();
+    if (queue.length === 0) await load(); else render();
+  } catch (e) {
+    say(e.message);
+    document.querySelectorAll('button.act').forEach(b => b.disabled = false);
+  } finally { busy = false; }
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const t = ev.target.tagName;
+  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+  const k = ev.key.toLowerCase();
+  if (k === 'a') document.querySelector('button.ok')?.click();
+  else if (k === 'r') document.querySelector('button.no')?.click();
+  else if (ev.key === 'ArrowRight') next();
+});
+
+load();
+</script>
+</body>
+</html>
