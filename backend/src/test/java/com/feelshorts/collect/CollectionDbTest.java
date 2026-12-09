@@ -1,5 +1,7 @@
 package com.feelshorts.collect;
 
+import com.feelshorts.common.TestKeywords;
+import com.feelshorts.common.TestKeywords;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.feelshorts.TestcontainersConfiguration;
@@ -141,7 +143,7 @@ class CollectionDbTest {
         JdbcQuotaLedger ledger = new JdbcQuotaLedger(jdbc, props, clock);
         api.ledger = ledger;
         CollectionService service = new CollectionService(props, api, ledger, new JdbcSearchLog(jdbc),
-                new JdbcVideoStore(jdbc, videos), new CandidateFilter(props), new ExcludeKeywordMatcher(props), clock);
+                new JdbcVideoStore(jdbc, videos), new CandidateFilter(props), TestKeywords.matcher(), clock);
 
         CollectionReport report = service.run();
 

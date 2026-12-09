@@ -1,5 +1,7 @@
 package com.feelshorts.collect;
 
+import com.feelshorts.common.TestKeywords;
+import com.feelshorts.common.TestKeywords;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.feelshorts.collect.Fakes.FakeApi;
@@ -28,7 +30,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(queries, maxSearchCalls, ledger.budget, maxPerChannel);
         api.ledger = ledger;
         return new CollectionService(props, api, ledger, searchLog, store, new CandidateFilter(props),
-                new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static YouTubeVideo.Builder good(String id) {
@@ -111,7 +113,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("q"), 5, 8000, 2);
         api.ledger = ledger;
         CollectionReport report = new CollectionService(props, api, ledger, searchLog, racing,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(report.saved).isZero();
         assertThat(report.duplicatesInDb).isEqualTo(1);
@@ -299,7 +301,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("s1", "s2", "s3", "s4"), 10, 8000, 2);
 
         CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(flaky.searchCalls).containsExactly("s1", "s2", "s3");
         assertThat(report.stoppedReason).contains("연속");
@@ -317,7 +319,7 @@ class CollectionServiceTest {
         };
         CollectProperties props = TestProps.with(List.of(), 5, 8000, 2);
         CollectionService svc = new CollectionService(props, api, broken, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(svc::run).isInstanceOf(IllegalStateException.class);
         assertThat(svc.run().stoppedReason).isNull(); // "이미 실행 중" 이 아니어야 한다
@@ -339,7 +341,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("q1", "q2"), 10, 8000, 5);
 
         CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(report.failedSources).isEqualTo(1);
         assertThat(report.candidates).isEqualTo(2); // A 를 두 번 만나도 고유 후보는 2개
@@ -358,7 +360,7 @@ class CollectionServiceTest {
         };
         CollectProperties props = TestProps.with(List.of("q"), 5, 8000, 2);
         holder[0] = new CollectionService(props, reentrant, ledger, searchLog, store, new CandidateFilter(props),
-                new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         holder[0].run();
 

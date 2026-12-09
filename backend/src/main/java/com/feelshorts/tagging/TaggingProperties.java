@@ -26,7 +26,6 @@ public record TaggingProperties(
         @DefaultValue Schedule schedule,
         @DefaultValue Retry retry,
         @DefaultValue Gemini gemini,
-        @DefaultValue ExcludeKeywords excludeKeywords,
         @DefaultValue Queue queue) {
 
     /**
@@ -71,19 +70,6 @@ public record TaggingProperties(
         @Override
         public String toString() {
             return "Gemini[apiKey=" + (hasApiKey() ? "***" : "(unset)") + ", baseUrl=" + baseUrl + "]";
-        }
-    }
-
-    /** 8-4 10번 제외 후보 키워드. 코드 수정 없이 설정으로 바꾼다 (목록은 application.yml 의 초기값). */
-    public record ExcludeKeywords(
-            @DefaultValue List<String> game,
-            @DefaultValue List<String> fandom,
-            @DefaultValue List<String> politics) {
-
-        public List<String> all() {
-            return java.util.stream.Stream.of(game, fandom, politics)
-                    .flatMap(List::stream)
-                    .toList();
         }
     }
 }

@@ -14,7 +14,7 @@ class TaggingBatchTest {
         return new TaggingProperties(true, base.batchSize(), base.model(), false, base.autoApproveThreshold(),
                 base.reviewAlwaysFormats(), base.schedule(), base.retry(),
                 new TaggingProperties.Gemini(apiKey, "http://localhost:0", Duration.ofSeconds(1), Duration.ofSeconds(1)),
-                base.excludeKeywords(), base.queue());
+                base.queue());
     }
 
     @Test

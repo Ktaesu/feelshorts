@@ -2,12 +2,14 @@ package com.feelshorts.tagging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.feelshorts.common.ExcludeKeywordMatcher;
+import com.feelshorts.common.TestKeywords;
 import org.junit.jupiter.api.Test;
 
 /** 8-4 10번 키워드 규칙 (테스트 설정: 게임 롤·LCK, 팬덤 직캠·비하인드, 정치 국회). */
-class ExcludeCandidateDetectorTest {
+class TaggingExcludeKeywordsTest {
 
-    private final ExcludeCandidateDetector detector = new ExcludeCandidateDetector(TagResponses.props(false));
+    private final ExcludeKeywordMatcher detector = TestKeywords.matcher();
 
     @Test
     void matchesTitleOrChannel() {
