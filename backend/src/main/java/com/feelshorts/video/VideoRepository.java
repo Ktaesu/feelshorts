@@ -1,8 +1,10 @@
 package com.feelshorts.video;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -11,6 +13,11 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     Optional<Video> findByYoutubeId(String youtubeId);
 
     boolean existsByYoutubeId(String youtubeId);
+
+    /** 행을 잠그고 읽는다 (SELECT ... FOR UPDATE). 같은 영상의 검수 요청을 줄 세워, 서로의 태그 조합 검증을 깨뜨리지 않게 한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Video v where v.id = :id")
+    Optional<Video> findByIdForUpdate(@Param("id") Long id);
 
     List<Video> findByReviewStatusOrderByCreatedAtDesc(String reviewStatus);
 
