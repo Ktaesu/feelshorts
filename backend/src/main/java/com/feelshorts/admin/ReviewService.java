@@ -57,7 +57,7 @@ public class ReviewService {
         if (!APPROVED.equals(status) && !REJECTED.equals(status)) {
             throw badRequest("status 는 approved 또는 rejected 여야 한다");
         }
-        Video video = videos.findById(id)
+        Video video = videos.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "영상이 없다: " + id));
         if (video.getTaggedAt() == null) {
             throw badRequest("태깅되지 않은 영상은 검수할 수 없다");

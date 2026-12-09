@@ -105,7 +105,7 @@ function renderTabs(counts) {
 async function loadCounts() { renderTabs(await api('/queue/counts')); }
 
 // p 페이지(0부터)를 불러온다. 가장 최근에 시작한 요청의 응답만 화면에 반영한다.
-async function load(p = 0) {
+async function load(p = 0, keepIdx = 0) {
   const mine = ++gen;
   try {
     const counts = await api('/queue/counts');
@@ -114,7 +114,8 @@ async function load(p = 0) {
     const last = Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1);
     if (data.items.length === 0 && p > last) return load(last);   // 처리하다 보니 마지막 페이지가 사라진 경우
     renderTabs(counts);
-    queue = data.items; total = data.total; page = p; idx = 0;
+    queue = data.items; total = data.total; page = p;
+    idx = keepIdx < data.items.length ? keepIdx : 0;
     render();
   } catch (e) {
     if (mine === gen) $('#main').replaceChildren(el('div', { class: 'empty', text: '불러오지 못했다: ' + e.message }));
@@ -221,7 +222,6 @@ async function submit(v, status, edits) {
   if (busy) return;
   busy = true; say('');
   document.querySelectorAll('button.act').forEach(b => b.disabled = true);
-  const startedGen = gen;
   try {
     const token = await csrfToken();
     await api('/videos/' + v.id + '/review', {
@@ -229,12 +229,9 @@ async function submit(v, status, edits) {
       headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
       body: JSON.stringify({ status, edits })
     });
-    if (startedGen !== gen) { await loadCounts(); return; }   // 그새 목록이 바뀌었으면 옛 목록은 건드리지 않는다
-    const i = queue.findIndex(x => x.id === v.id);
-    if (i >= 0) queue.splice(i, 1);    // 처리한 영상(요청한 그 영상)은 이 탭에서 빠진다
-    total = Math.max(0, total - 1);
-    if (idx >= queue.length) idx = 0;
-    if (queue.length === 0) { busy = false; await load(page); } else { await loadCounts(); render(); }
+    // 목록과 개수는 서버가 정답이다. 같은 페이지를 다시 불러오면 처리한 영상이 빠지고(재승인처럼 탭에 남는 경우는 그대로 남고)
+    // 뒤 영상이 당겨 올라와 다음 페이지 경계에서 건너뛰는 일이 없다. 보던 자리(idx)는 유지한다.
+    await load(page, idx);
   } catch (e) {
     say(e.message);
     document.querySelectorAll('button.act').forEach(b => b.disabled = false);
