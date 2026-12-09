@@ -17,6 +17,12 @@ spring:
     enabled: true
 
 feelshorts:
+  # 8-4 10번 제외 후보 키워드 (초기값, 코드 수정 없이 여기서 바꾼다). 수집 배치와 태깅 배치가 이 하나를 함께 읽는다.
+  exclude-keywords:
+    game: [롤, 리그오브레전드, LCK, 프로게이머, 쇼메이커, 페이커, 스트리머 클립]
+    fandom: [직캠, 비하인드, 컴백, 팬싸, 팬미팅, 프리뷰, 티저, 예고]
+    politics: [대통령, 국회, 의원, 헌재, 탄핵, 선거, 정당]
+
   # Gemini 태깅 배치 (docs/tag-guide.md 8장). 기본값은 TaggingProperties 에 있고, 여기에는 바꿀 만한 값만 둔다.
   tagging:
     enabled: false              # 배치 켜기: FEELSHORTS_TAGGING_ENABLED=true (켜면 GEMINI_API_KEY 필수)
@@ -29,11 +35,6 @@ feelshorts:
       permanent-abort-streak: 3 # 한 배치에서 영구 실패가 연속 이만큼 나오면 배치를 멈춘다
     gemini:
       api-key: ${GEMINI_API_KEY:}   # 환경변수에서만 읽는다. 값을 여기나 코드에 쓰지 않는다
-    # 8-4 10번 제외 후보 키워드 (초기값, 코드 수정 없이 여기서 바꾼다)
-    exclude-keywords:
-      game: [롤, 리그오브레전드, LCK, 프로게이머, 쇼메이커, 페이커, 스트리머 클립]
-      fandom: [직캠, 비하인드, 컴백, 팬싸, 팬미팅, 프리뷰, 티저, 예고]
-      politics: [대통령, 국회, 의원, 헌재, 탄핵, 선거, 정당]
 
   # YouTube 수집 배치 (HANDOVER "영상 수집 결정", docs/tag-guide.md 8-4). 기본값은 CollectProperties 에 있다.
   collect:

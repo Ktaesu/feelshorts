@@ -1,5 +1,6 @@
 package com.feelshorts.collect;
 
+import com.feelshorts.common.ExcludeKeywordMatcher;
 import com.feelshorts.video.Video;
 import java.time.Clock;
 import java.time.Duration;
@@ -167,8 +168,10 @@ public class CollectionService {
         String channel = truncate(v.channelTitle(), 255);
         int limit = props.filter().maxPerChannel();
         long count = 0;
-        if (limit > 0 && channel != null) {
-            count = channelCounts.computeIfAbsent(channel, store::countByChannel);
+        // 상한 집계 키: 채널 id (없으면 이름). 이름이 같은 다른 채널과 섞이지 않는다.
+        String channelKey = v.channelId() != null && !v.channelId().isBlank() ? v.channelId() : channel;
+        if (limit > 0 && channelKey != null) {
+            count = channelCounts.computeIfAbsent(channelKey, k -> store.countByChannel(v.channelId(), channel));
             if (count >= limit) {
                 report.reject("CHANNEL_LIMIT");
                 return false;
@@ -177,6 +180,7 @@ public class CollectionService {
 
         Video video = new Video(v.id(), v.title() == null ? "" : v.title());
         video.setChannel(channel);
+        video.setChannelId(truncate(v.channelId(), 64));
         video.setDuration(v.durationSeconds());
         video.setExcludeCandidate(excludeMatcher.matches(v.title(), v.channelTitle(), v.description()));
         video.setNeedsReview(decision.needsHumanCheck());
@@ -187,7 +191,11 @@ public class CollectionService {
             report.duplicatesInDb++; // 조회와 저장 사이에 다른 실행이 넣었다
             return false;
         }
-        if (limit > 0 && channel != null) channelCounts.put(channel, count + 1);
+        if (limit > 0 && channelKey != null) {
+            channelCounts.put(channelKey, count + 1);
+            // channel_id 없는 행은 같은 이름의 id 있는 채널 집계에도 들어간다. 캐시한 값이 SQL 집계와 어긋나지 않게 비운다.
+            if (video.getChannelId() == null) channelCounts.keySet().removeIf(k -> !k.equals(channelKey));
+        }
         report.saved++;
         if (video.isExcludeCandidate()) report.excludeCandidates++;
         if (video.isNeedsReview()) report.needsHumanCheck++;

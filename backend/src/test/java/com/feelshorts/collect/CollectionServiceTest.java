@@ -1,5 +1,7 @@
 package com.feelshorts.collect;
 
+import com.feelshorts.common.TestKeywords;
+import com.feelshorts.common.TestKeywords;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.feelshorts.collect.Fakes.FakeApi;
@@ -28,11 +30,11 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(queries, maxSearchCalls, ledger.budget, maxPerChannel);
         api.ledger = ledger;
         return new CollectionService(props, api, ledger, searchLog, store, new CandidateFilter(props),
-                new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static YouTubeVideo.Builder good(String id) {
-        return YouTubeVideo.builder(id).title("감동 영상 " + id).channelTitle("채널-" + id);
+        return YouTubeVideo.builder(id).title("감동 영상 " + id).channelId("UC-" + id).channelTitle("채널-" + id);
     }
 
     @Test
@@ -111,7 +113,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("q"), 5, 8000, 2);
         api.ledger = ledger;
         CollectionReport report = new CollectionService(props, api, ledger, searchLog, racing,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(report.saved).isZero();
         assertThat(report.duplicatesInDb).isEqualTo(1);
@@ -153,15 +155,46 @@ class CollectionServiceTest {
     void channelLimitCountsExistingAndNewVideos() {
         store.existing("old00000001", "같은채널");
         api.search("q", "same0000001", "same0000002", "same0000003")
-                .video(good("same0000001").channelTitle("같은채널").build())
-                .video(good("same0000002").channelTitle("같은채널").build())
-                .video(good("same0000003").channelTitle("같은채널").build());
+                .video(good("same0000001").channelId("UCsame").channelTitle("같은채널").build())
+                .video(good("same0000002").channelId("UCsame").channelTitle("같은채널").build())
+                .video(good("same0000003").channelId("UCsame").channelTitle("같은채널").build());
 
         CollectionReport report = service(List.of("q"), 5, 2).run();
 
         // 기존 1개 + 새 1개 = 2개(상한). 나머지는 채널 상한으로 탈락
         assertThat(store.saved).containsKeys("old00000001", "same0000001").doesNotContainKeys("same0000002", "same0000003");
         assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 2);
+    }
+
+    @Test
+    void channelLimitUsesChannelIdNotName() {
+        // 이름이 같아도 channelId 가 다르면 다른 채널이다. 같은 id 는 이름이 달라도 한 채널이다.
+        store.existing("old00000001", "UCaaa", "같은이름");
+        store.existing("old00000002", "UCaaa", "같은이름");
+        api.search("q", "othr0000001", "same0000001", "same0000002")
+                .video(good("othr0000001").channelId("UCbbb").channelTitle("같은이름").build())
+                .video(good("same0000001").channelId("UCaaa").channelTitle("바뀐이름").build())
+                .video(good("same0000002").channelId("UCbbb").channelTitle("같은이름").build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved).containsKeys("othr0000001", "same0000002").doesNotContainKey("same0000001");
+        assertThat(store.saved.get("othr0000001").getChannelId()).isEqualTo("UCbbb");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
+    }
+
+    @Test
+    void channelLimitStaysCorrectWhenAnIdLessVideoIsSavedBetweenIdVideos() {
+        // (UCaaa, 이름) -> (id 없음, 이름) -> (UCaaa, 이름): 둘째 저장이 UCaaa 집계에도 들어가므로 셋째는 상한(2)에 걸린다
+        api.search("q", "same0000001", "same0000002", "same0000003")
+                .video(good("same0000001").channelId("UCaaa").channelTitle("이름").build())
+                .video(good("same0000002").channelId(null).channelTitle("이름").build())
+                .video(good("same0000003").channelId("UCaaa").channelTitle("이름").build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved).containsKeys("same0000001", "same0000002").doesNotContainKey("same0000003");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
     }
 
     @Test
@@ -299,7 +332,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("s1", "s2", "s3", "s4"), 10, 8000, 2);
 
         CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(flaky.searchCalls).containsExactly("s1", "s2", "s3");
         assertThat(report.stoppedReason).contains("연속");
@@ -317,7 +350,7 @@ class CollectionServiceTest {
         };
         CollectProperties props = TestProps.with(List.of(), 5, 8000, 2);
         CollectionService svc = new CollectionService(props, api, broken, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(svc::run).isInstanceOf(IllegalStateException.class);
         assertThat(svc.run().stoppedReason).isNull(); // "이미 실행 중" 이 아니어야 한다
@@ -339,7 +372,7 @@ class CollectionServiceTest {
         CollectProperties props = TestProps.with(List.of("q1", "q2"), 10, 8000, 5);
 
         CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
-                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+                new CandidateFilter(props), TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC)).run();
 
         assertThat(report.failedSources).isEqualTo(1);
         assertThat(report.candidates).isEqualTo(2); // A 를 두 번 만나도 고유 후보는 2개
@@ -358,7 +391,7 @@ class CollectionServiceTest {
         };
         CollectProperties props = TestProps.with(List.of("q"), 5, 8000, 2);
         holder[0] = new CollectionService(props, reentrant, ledger, searchLog, store, new CandidateFilter(props),
-                new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+                TestKeywords.matcher(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         holder[0].run();
 

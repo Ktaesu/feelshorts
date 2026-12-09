@@ -105,7 +105,12 @@ final class Fakes {
         int saveAttempts;
 
         FakeStore existing(String youtubeId, String channel) {
+            return existing(youtubeId, null, channel);
+        }
+
+        FakeStore existing(String youtubeId, String channelId, String channel) {
             Video v = new Video(youtubeId, "기존");
+            v.setChannelId(channelId);
             v.setChannel(channel);
             saved.put(youtubeId, v);
             return this;
@@ -119,8 +124,10 @@ final class Fakes {
         }
 
         @Override
-        public long countByChannel(String channel) {
-            return saved.values().stream().filter(v -> channel.equals(v.getChannel())).count();
+        public long countByChannel(String channelId, String channelName) {
+            return saved.values().stream().filter(v -> v.getChannelId() != null
+                    ? v.getChannelId().equals(channelId)
+                    : channelName != null && channelName.equals(v.getChannel())).count();
         }
 
         @Override

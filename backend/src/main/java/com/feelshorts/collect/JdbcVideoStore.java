@@ -29,8 +29,10 @@ public class JdbcVideoStore implements VideoStore {
     }
 
     @Override
-    public long countByChannel(String channel) {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM videos WHERE channel = ?", Long.class, channel);
+    public long countByChannel(String channelId, String channelName) {
+        Long n = jdbc.queryForObject(
+                "SELECT count(*) FROM videos WHERE channel_id = ? OR (channel_id IS NULL AND channel = ?)",
+                Long.class, channelId, channelName);
         return n == null ? 0 : n;
     }
 

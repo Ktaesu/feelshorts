@@ -67,7 +67,7 @@ class GeminiHttpClientTest {
         TaggingProperties props = new TaggingProperties(base.enabled(), base.batchSize(), "gemini-test-model",
                 base.autoApproveEnabled(), base.autoApproveThreshold(), base.reviewAlwaysFormats(), base.schedule(),
                 base.retry(), new TaggingProperties.Gemini(apiKey, baseUrl, Duration.ofSeconds(2), Duration.ofSeconds(5)),
-                base.excludeKeywords(), base.queue());
+                base.queue());
         return new GeminiHttpClient(props, new SystemPrompt());
     }
 
