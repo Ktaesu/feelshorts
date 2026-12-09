@@ -197,8 +197,8 @@ function render() {
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
   const prevPage = el('button', { class: 'tab', type: 'button', text: '◀ 이전 ' + PAGE_SIZE + '개', disabled: page === 0 });
   const nextPage = el('button', { class: 'tab', type: 'button', text: '다음 ' + PAGE_SIZE + '개 ▶', disabled: page >= lastPage });
-  prevPage.onclick = () => { if (!busy) load(page - 1); };
-  nextPage.onclick = () => { if (!busy) load(page + 1); };
+  prevPage.onclick = () => { if (!busy && !loading) load(page - 1); };
+  nextPage.onclick = () => { if (!busy && !loading) load(page + 1); };
 
   const panel = el('div', { class: 'panel' },
     el('h2', { text: v.title }),
@@ -216,7 +216,7 @@ function render() {
 }
 
 function next() {
-  if (busy || queue.length === 0) return;
+  if (busy || loading || queue.length === 0) return;   // 조회 중에는 옛 목록 기준의 위치로 움직이지 않는다
   if (idx + 1 < queue.length) { idx++; render(); return; }
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
   load(page < lastPage ? page + 1 : 0);       // 마지막 영상에서 건너뛰면 다음 페이지, 끝이면 처음으로
