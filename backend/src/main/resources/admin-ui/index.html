@@ -62,7 +62,8 @@ const REVIEW_REASONS = {1:'죽음·질병·학대 소재 눈물',2:'일침·쓴�
 
 const PAGE_SIZE = 20;
 // gen: 목록을 새로 불러올 때마다 올린다. 늦게 도착한 옛 응답과 옛 목록 기준의 처리 결과를 버리는 데 쓴다.
-let tab = 'pending', queue = [], idx = 0, busy = false, page = 0, total = 0, gen = 0;
+// loading: 목록을 불러오는 중. 이때는 화면의 영상이 곧 바뀌므로 승인·거절을 시작하지 않는다.
+let tab = 'pending', queue = [], idx = 0, busy = false, loading = false, page = 0, total = 0, gen = 0;
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, props = {}, ...kids) {
@@ -107,6 +108,7 @@ async function loadCounts() { renderTabs(await api('/queue/counts')); }
 // p 페이지(0부터)를 불러온다. 가장 최근에 시작한 요청의 응답만 화면에 반영한다.
 async function load(p = 0, keepIdx = 0) {
   const mine = ++gen;
+  loading = true;
   try {
     const counts = await api('/queue/counts');
     const data = await api('/videos?tab=' + tab + '&size=' + PAGE_SIZE + '&page=' + p);
@@ -119,6 +121,8 @@ async function load(p = 0, keepIdx = 0) {
     render();
   } catch (e) {
     if (mine === gen) $('#main').replaceChildren(el('div', { class: 'empty', text: '불러오지 못했다: ' + e.message }));
+  } finally {
+    if (mine === gen) loading = false;
   }
 }
 
@@ -219,7 +223,7 @@ function next() {
 }
 
 async function submit(v, status, edits) {
-  if (busy) return;
+  if (busy || loading) return;
   busy = true; say('');
   document.querySelectorAll('button.act').forEach(b => b.disabled = true);
   try {
