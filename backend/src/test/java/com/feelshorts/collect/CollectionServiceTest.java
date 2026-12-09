@@ -200,7 +200,7 @@ class CollectionServiceTest {
 
         assertThat(api.searchCalls).containsExactly("q1", "q2");
         assertThat(report.searchCalls).isEqualTo(2);
-        assertThat(ledger.used).isEqualTo(200);
+        assertThat(ledger.used).isEqualTo(202); // 검색 2회(200) + videos.list 2회(2)
     }
 
     @Test
@@ -321,6 +321,28 @@ class CollectionServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(svc::run).isInstanceOf(IllegalStateException.class);
         assertThat(svc.run().stoppedReason).isNull(); // "이미 실행 중" 이 아니어야 한다
+    }
+
+    @Test
+    void idsWhoseDetailFetchFailedCanBeRetriedFromALaterSearch() {
+        int[] fetches = {0};
+        FakeApi flaky = new FakeApi() {
+            @Override
+            public List<YouTubeVideo> fetchVideos(List<String> ids) {
+                if (++fetches[0] == 1) throw new YouTubeApiException("HTTP 503", 503);
+                return super.fetchVideos(ids);
+            }
+        };
+        flaky.search("q1", "a0000000001").search("q2", "a0000000001", "a0000000002")
+                .video(good("a0000000001").build()).video(good("a0000000002").build());
+        flaky.ledger = ledger;
+        CollectProperties props = TestProps.with(List.of("q1", "q2"), 10, 8000, 5);
+
+        CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
+                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+
+        assertThat(report.failedSources).isEqualTo(1);
+        assertThat(store.saved.keySet()).containsExactlyInAnyOrder("a0000000001", "a0000000002");
     }
 
     @Test

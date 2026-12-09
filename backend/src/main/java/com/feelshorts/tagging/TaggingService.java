@@ -162,7 +162,7 @@ public class TaggingService {
 
     private void applyResult(Video v, TagResult r) {
         boolean excludeCandidate = v.isExcludeCandidate() || excludeDetector.matches(v.getTitle(), v.getChannel());
-        TaggingPolicy.Decision d = policy.decide(r, excludeCandidate);
+        TaggingPolicy.Decision d = policy.decide(r, excludeCandidate, v.isNeedsReview());
 
         v.setRole(r.role());
         v.setSecondaryRole(r.secondaryRole());

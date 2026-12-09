@@ -141,7 +141,14 @@ public class CollectionService {
 
         for (int from = 0; from < fresh.size(); from += LIST_CHUNK) {
             List<String> chunk = fresh.subList(from, Math.min(from + LIST_CHUNK, fresh.size()));
-            List<YouTubeVideo> videos = api.fetchVideos(chunk);
+            List<YouTubeVideo> videos;
+            try {
+                videos = api.fetchVideos(chunk);
+            } catch (RuntimeException e) {
+                // 조회하지 못한 id 는 이번 실행에서 다른 검색 결과로 다시 만나면 처리할 수 있게 남겨 둔다
+                seen.removeAll(fresh.subList(from, fresh.size()));
+                throw e;
+            }
             report.missing += chunk.size() - videos.size();
             for (YouTubeVideo v : videos) {
                 saveIfAccepted(v, channelCounts, report);

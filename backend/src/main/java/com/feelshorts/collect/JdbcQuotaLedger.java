@@ -58,11 +58,16 @@ public class JdbcQuotaLedger implements QuotaLedger {
     }
 
     @Override
-    public void markExhaustedToday() {
+    public java.time.LocalDate currentDay() {
+        return today();
+    }
+
+    @Override
+    public void markExhausted(java.time.LocalDate day) {
         jdbc.update("""
                 INSERT INTO collect_quota_usage (usage_date, units) VALUES (?, ?)
                 ON CONFLICT (usage_date) DO UPDATE
                     SET units = GREATEST(collect_quota_usage.units, EXCLUDED.units), updated_at = now()
-                """, today(), quota.dailyLimit());
+                """, day, quota.dailyLimit());
     }
 }

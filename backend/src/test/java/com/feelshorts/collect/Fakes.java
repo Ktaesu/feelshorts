@@ -51,12 +51,14 @@ final class Fakes {
         @Override
         public List<String> playlistVideoIds(String playlistId) {
             playlistCalls.add(playlistId);
+            if (ledger != null && !ledger.tryReserve(1)) throw new QuotaExhaustedException("예산 소진");
             return playlistResults.getOrDefault(playlistId, List.of());
         }
 
         @Override
         public List<YouTubeVideo> fetchVideos(List<String> ids) {
             fetchCalls.add(List.copyOf(ids));
+            if (ledger != null && !ledger.tryReserve(1)) throw new QuotaExhaustedException("예산 소진");
             return ids.stream().map(videos::get).filter(java.util.Objects::nonNull).toList();
         }
     }
@@ -87,7 +89,12 @@ final class Fakes {
         }
 
         @Override
-        public void markExhaustedToday() {
+        public java.time.LocalDate currentDay() {
+            return java.time.LocalDate.of(2026, 12, 9);
+        }
+
+        @Override
+        public void markExhausted(java.time.LocalDate day) {
             used = budget;
         }
     }

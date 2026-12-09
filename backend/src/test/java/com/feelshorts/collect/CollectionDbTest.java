@@ -70,6 +70,20 @@ class CollectionDbTest {
     }
 
     @Test
+    void exhaustedResponseForYesterdayDoesNotBlockTheNewDay() {
+        // 태평양 자정 직전에 예약한 호출의 소진 응답이 자정 뒤에 도착한 경우
+        JdbcQuotaLedger beforeMidnight = ledger(8000, at("2026-12-09T07:59:00Z"));
+        java.time.LocalDate reservedDay = beforeMidnight.currentDay();
+        JdbcQuotaLedger afterMidnight = ledger(8000, at("2026-12-09T08:01:00Z"));
+
+        afterMidnight.markExhausted(reservedDay);
+
+        assertThat(afterMidnight.currentDay()).isNotEqualTo(reservedDay);
+        assertThat(afterMidnight.tryReserve(100)).isTrue(); // 새 날짜는 막히지 않는다
+        assertThat(beforeMidnight.tryReserve(1)).isFalse(); // 예약한 날짜는 계속 막힌다
+    }
+
+    @Test
     void markExhaustedFillsTodayToTheDailyLimit() {
         JdbcQuotaLedger ledger = ledger(8000, at("2026-12-09T12:00:00Z"));
         ledger.tryReserve(100);
@@ -145,7 +159,7 @@ class CollectionDbTest {
         assertThat(videos.findByYoutubeId("game0000001").orElseThrow().isExcludeCandidate()).isTrue();
         assertThat(videos.findByYoutubeId("already0001").orElseThrow().getTitle()).isEqualTo("이미 있는 영상");
 
-        assertThat(ledger.usedToday()).isEqualTo(100);
+        assertThat(ledger.usedToday()).isEqualTo(101);
         // 같은 검색을 다시 돌리면 쿨다운으로 건너뛴다
         api.searchCalls.clear();
         CollectionReport second = service.run();

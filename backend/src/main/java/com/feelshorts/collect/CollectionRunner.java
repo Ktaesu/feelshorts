@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 수동 실행 진입점. 앱을 띄우면서 한 번 수집하고 종료한다:
- * <pre>./gradlew bootRun --args="--feelshorts.collect.run-once=true"</pre>
+ * <pre>./gradlew bootRun --args="--feelshorts.collect.run-once=true --server.port=-1"</pre>
+ * --server.port=-1 은 HTTP 포트를 열지 않아서, 같은 PC 에서 백엔드가 떠 있어도 포트가 부딪히지 않는다.
  * 종료 코드: 0 정상, 1 예외, 2 중간에 멈춤(쿼터 소진·연속 실패 등).
  */
 @Component

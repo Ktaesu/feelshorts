@@ -150,6 +150,7 @@ public class HttpYouTubeApi implements YouTubeApi {
         List<Duration> backoff = props.retry().backoff();
         int maxAttempts = backoff.size() + 1;
         for (int attempt = 1; ; attempt++) {
+            java.time.LocalDate reservedDay = ledger.currentDay();
             if (!ledger.tryReserve(cost)) {
                 throw new QuotaExhaustedException("오늘 쿼터 예산을 다 썼다 (" + path + " 호출 안 함, 사용 "
                         + ledger.usedToday() + "유닛)");
@@ -169,7 +170,7 @@ public class HttpYouTubeApi implements YouTubeApi {
                 } else {
                     String reason = errorReason(response.body());
                     if (status == 403 && isQuotaReason(reason)) {
-                        ledger.markExhaustedToday();
+                        ledger.markExhausted(reservedDay);
                         log.error("YouTube 쿼터 소진 응답 ({}): 오늘은 더 호출하지 않는다", path);
                         throw new QuotaExhaustedException("YouTube 가 쿼터 소진을 알렸다 (" + path + ", " + reason + ")");
                     }
