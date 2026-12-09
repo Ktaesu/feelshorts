@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -22,6 +23,7 @@ import org.hibernate.type.SqlTypes;
  */
 @Entity
 @Table(name = "videos")
+@DynamicUpdate // 바뀐 컬럼만 UPDATE: 상태만 바꾸는 검수 저장이 동시에 고친 태그·tag_original 을 옛 값으로 되돌리지 않게 한다
 public class Video {
 
     @Id

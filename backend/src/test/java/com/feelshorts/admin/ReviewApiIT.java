@@ -172,6 +172,34 @@ class ReviewApiIT {
     }
 
     @Test
+    void studyRoleNeedsStudyTopicAndFocusStage() throws Exception {
+        Video v = tagged("study000001");
+
+        review(v.getId(), edits("\"학습\"", "null", "[\"관계\"]", "\"강연·토크\"", "[]", "\"집중\""))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isNotEmpty());
+        review(v.getId(), edits("\"학습\"", "null", "[\"공부\"]", "\"강연·토크\"", "[]", "\"시작\""))
+                .andExpect(status().isBadRequest());
+        review(v.getId(), edits("\"학습\"", "null", "[\"공부\"]", "\"강연·토크\"", "[]", "\"집중\""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("학습"));
+    }
+
+    @Test
+    void nullTopicEntryIsABadRequestNotAServerError() throws Exception {
+        Video v = tagged("nulltopic001");
+
+        review(v.getId(), edits("\"위로\"", "null", "[null]", "\"기타\"", "[]", "null"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void untaggedVideoCannotBeReviewed() throws Exception {
+        Video v = videos.saveAndFlush(new Video("untagged0002", "태깅 전"));
+
+        review(v.getId(), "{\"status\":\"rejected\"}").andExpect(status().isBadRequest());
+        assertThat(videos.findById(v.getId()).orElseThrow().getTagOriginal()).isNull();
+    }
+
+    @Test
     void unknownVideoIsNotFound() throws Exception {
         review(999_999L, "{\"status\":\"approved\"}").andExpect(status().isNotFound());
     }
