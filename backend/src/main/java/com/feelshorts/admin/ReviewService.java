@@ -59,6 +59,9 @@ public class ReviewService {
         }
         Video video = videos.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "영상이 없다: " + id));
+        if (video.getTaggedAt() == null) {
+            throw badRequest("태깅되지 않은 영상은 검수할 수 없다");
+        }
         if (edits != null) {
             validate(edits);
             applyEdits(video, edits);
@@ -79,10 +82,16 @@ public class ReviewService {
             throw badRequest("secondaryRole 은 role 과 달라야 한다");
         }
         List<String> topics = e.topics() == null ? List.of() : e.topics();
-        if (topics.size() > TagVocabulary.MAX_TOPICS || topics.stream().anyMatch(t -> !TagVocabulary.TOPICS.contains(t))
+        if (topics.size() > TagVocabulary.MAX_TOPICS
+                || topics.stream().anyMatch(t -> t == null || !TagVocabulary.TOPICS.contains(t))
                 || topics.stream().distinct().count() != topics.size()) {
             throw badRequest("topics 는 허용 주제 " + TagVocabulary.TOPICS + " 중 중복 없이 최대 "
                     + TagVocabulary.MAX_TOPICS + "개");
+        }
+        // 8-4 8번: 학습은 공부 주제와 집중 단계가 함께 있어야 한다 (TagResponseParser 와 같은 규칙)
+        if (TagVocabulary.ROLE_STUDY.equals(e.role())
+                && (!topics.contains(TagVocabulary.TOPIC_STUDY) || !TagVocabulary.STAGE_FOCUS.equals(e.flowStage()))) {
+            throw badRequest("역할이 학습이면 주제에 공부가 있고 흐름 단계가 집중이어야 한다");
         }
         List<String> keywords = e.keywords() == null ? List.of() : e.keywords();
         if (keywords.size() > TagVocabulary.MAX_KEYWORDS || keywords.stream().anyMatch(k -> k == null || k.isBlank())) {
