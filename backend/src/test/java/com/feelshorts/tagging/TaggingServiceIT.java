@@ -210,6 +210,21 @@ class TaggingServiceIT {
     }
 
     @Test
+    void collectionTimeNeedsReviewFlagSurvivesTaggingThatSaysFalse() {
+        Video v0 = save("longclip0001", "길이 확인 영상");
+        v0.setDuration(120);
+        v0.setNeedsReview(true); // 수집 단계의 61~180초 표시
+        videos.saveAndFlush(v0);
+        client.will("longclip0001", TagResponses.json(TagResponses.valid())); // 모델은 needs_review=false
+
+        service.runBatch();
+
+        Video v = reload("longclip0001");
+        assertThat(v.getTaggedAt()).isNotNull();
+        assertThat(v.isNeedsReview()).isTrue();
+    }
+
+    @Test
     void unsafeAndNeedsReviewAreKeptAndGoToPending() {
         save("unsafe00001", "위험 의심");
         var m = TagResponses.valid();

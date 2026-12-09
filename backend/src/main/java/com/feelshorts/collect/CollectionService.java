@@ -60,8 +60,11 @@ public class CollectionService {
         try {
             execute(report);
         } finally {
-            report.quotaUsedToday = quota.usedToday();
-            running.set(false);
+            try {
+                report.quotaUsedToday = quota.usedToday();
+            } finally {
+                running.set(false); // 사용량 조회가 실패해도 실행 상태는 반드시 푼다
+            }
         }
         log.info("{}", report);
         return report;
@@ -94,10 +97,10 @@ public class CollectionService {
                 report.stoppedReason = "오늘 쿼터 예산 소진";
                 break;
             }
+            // 호출을 시도하는 순간 실행당 상한에 센다 (실패해도 쿼터는 썼다)
+            if (isSearch) report.searchCalls++; else report.playlistCalls++;
             try {
                 List<String> ids = isSearch ? api.searchVideoIds(source.key) : api.playlistVideoIds(source.key);
-                if (isSearch) report.searchCalls++; else report.playlistCalls++;
-                consecutiveFailures = 0;
                 int savedBefore = report.saved;
                 try {
                     process(ids, seen, channelCounts, report);
@@ -105,6 +108,7 @@ public class CollectionService {
                     // 검색 자체는 쿼터를 썼으므로 처리 중 멈춰도 기록한다 (같은 검색을 다시 돌리지 않게)
                     searchLog.record(source.kind, source.key, cost, ids.size(), report.saved - savedBefore);
                 }
+                consecutiveFailures = 0; // 후보 조회·저장까지 끝난 뒤에만 초기화한다
             } catch (QuotaExhaustedException e) {
                 report.stoppedReason = e.getMessage();
                 break;

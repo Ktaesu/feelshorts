@@ -37,7 +37,7 @@ feelshorts:
 
   # YouTube 수집 배치 (HANDOVER "영상 수집 결정", docs/tag-guide.md 8-4). 기본값은 CollectProperties 에 있다.
   collect:
-    enabled: false              # @Scheduled 켜기: FEELSHORTS_COLLECT_ENABLED=true (켜면 YOUTUBE_API_KEY 필수)
+    enabled: ${FEELSHORTS_COLLECT_ENABLED:false}   # @Scheduled 켜기: FEELSHORTS_COLLECT_ENABLED=true (켜면 YOUTUBE_API_KEY 필수)
     cron: "0 0 4 * * *"         # 매일 04:00 (zone 기준)
     zone: Asia/Seoul
     api-key: ${YOUTUBE_API_KEY:}   # 환경변수(.env)에서만 읽는다. 값을 여기나 코드에 쓰지 않는다

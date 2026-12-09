@@ -273,6 +273,57 @@ class CollectionServiceTest {
     }
 
     @Test
+    void failedSearchCountsTowardRunCallLimit() {
+        api.searchFailures.put("bad", new YouTubeApiException("HTTP 400", 400));
+        api.search("q2", "a0000000002").video(good("a0000000002").build());
+
+        CollectionReport report = service(List.of("bad", "q2"), 1, 2).run();
+
+        assertThat(api.searchCalls).containsExactly("bad"); // 상한 1회를 실패한 호출이 썼다
+        assertThat(report.searchCalls).isEqualTo(1);
+        assertThat(report.failedSources).isEqualTo(1);
+    }
+
+    @Test
+    void failureAfterSuccessfulSearchStillCountsAsConsecutiveFailure() {
+        // 검색은 되지만 videos.list 가 계속 실패하는 경우
+        FakeApi flaky = new FakeApi() {
+            @Override
+            public List<YouTubeVideo> fetchVideos(List<String> ids) {
+                throw new YouTubeApiException("HTTP 503", 503);
+            }
+        };
+        flaky.search("s1", "a0000000001").search("s2", "a0000000002")
+                .search("s3", "a0000000003").search("s4", "a0000000004");
+        flaky.ledger = ledger;
+        CollectProperties props = TestProps.with(List.of("s1", "s2", "s3", "s4"), 10, 8000, 2);
+
+        CollectionReport report = new CollectionService(props, flaky, ledger, searchLog, store,
+                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC)).run();
+
+        assertThat(flaky.searchCalls).containsExactly("s1", "s2", "s3");
+        assertThat(report.stoppedReason).contains("연속");
+    }
+
+    @Test
+    void runningFlagIsReleasedEvenWhenQuotaLookupFails() {
+        int[] calls = {0};
+        FakeLedger broken = new FakeLedger(8000) {
+            @Override
+            public int usedToday() {
+                if (++calls[0] == 1) throw new IllegalStateException("DB 연결 끊김");
+                return super.usedToday();
+            }
+        };
+        CollectProperties props = TestProps.with(List.of(), 5, 8000, 2);
+        CollectionService svc = new CollectionService(props, api, broken, searchLog, store,
+                new CandidateFilter(props), new ExcludeKeywordMatcher(props), Clock.fixed(NOW, ZoneOffset.UTC));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(svc::run).isInstanceOf(IllegalStateException.class);
+        assertThat(svc.run().stoppedReason).isNull(); // "이미 실행 중" 이 아니어야 한다
+    }
+
+    @Test
     void secondRunWhileRunningIsRejected() {
         List<CollectionReport> inner = new ArrayList<>();
         FakeApi reentrant = new FakeApi() {

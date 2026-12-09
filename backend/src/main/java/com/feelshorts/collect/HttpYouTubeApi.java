@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -159,19 +160,25 @@ public class HttpYouTubeApi implements YouTubeApi {
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 status = response.statusCode();
                 if (status == 200) {
-                    return mapper.readTree(response.body());
+                    try {
+                        return mapper.readTree(response.body());
+                    } catch (JacksonException e) {
+                        // 본문이 잘린 200 응답. 본문은 메시지에 넣지 않고 다시 시도한다
+                        failure = "응답 JSON 파싱 오류 " + e.getClass().getSimpleName();
+                    }
+                } else {
+                    String reason = errorReason(response.body());
+                    if (status == 403 && isQuotaReason(reason)) {
+                        ledger.markExhaustedToday();
+                        log.error("YouTube 쿼터 소진 응답 ({}): 오늘은 더 호출하지 않는다", path);
+                        throw new QuotaExhaustedException("YouTube 가 쿼터 소진을 알렸다 (" + path + ", " + reason + ")");
+                    }
+                    if (!isRetryable(status, reason)) {
+                        throw new YouTubeApiException("YouTube API 오류: " + path + " HTTP " + status
+                                + (reason == null ? "" : " " + reason), status);
+                    }
+                    failure = "HTTP " + status + (reason == null ? "" : " " + reason);
                 }
-                String reason = errorReason(response.body());
-                if (status == 403 && isQuotaReason(reason)) {
-                    ledger.markExhaustedToday();
-                    log.error("YouTube 쿼터 소진 응답 ({}): 오늘은 더 호출하지 않는다", path);
-                    throw new QuotaExhaustedException("YouTube 가 쿼터 소진을 알렸다 (" + path + ", " + reason + ")");
-                }
-                if (!isRetryable(status, reason)) {
-                    throw new YouTubeApiException("YouTube API 오류: " + path + " HTTP " + status
-                            + (reason == null ? "" : " " + reason), status);
-                }
-                failure = "HTTP " + status + (reason == null ? "" : " " + reason);
             } catch (IOException e) {
                 failure = "네트워크 오류 " + e.getClass().getSimpleName(); // 메시지에 URL 이 들어갈 수 있어 클래스 이름만 남긴다
             } catch (InterruptedException e) {

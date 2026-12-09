@@ -53,7 +53,10 @@ public record CollectProperties(
             @DefaultValue("PT30S") Duration readTimeout) {
     }
 
-    /** 기계 필터 기준. 숫자 기준은 0 이면 끈다. */
+    /**
+     * 기계 필터 기준. 최소 길이·조회수·좋아요율·댓글 수·채널당 상한은 0 이면 끈다.
+     * 최대 길이(maxDurationSeconds)는 양수여야 한다: 0 으로 두면 모든 영상이 너무 길다고 탈락한다.
+     */
     public record Filter(
             @DefaultValue("8") int minDurationSeconds,
             /** 이 길이 초과는 버린다 (쇼츠 판별 180초, HANDOVER). */

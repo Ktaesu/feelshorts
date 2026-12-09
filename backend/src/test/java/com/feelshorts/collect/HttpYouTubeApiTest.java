@@ -142,6 +142,25 @@ class HttpYouTubeApiTest {
     // ---- 재시도와 실패 ----
 
     @Test
+    void truncatedJsonIsRetriedThenSucceeds() {
+        responder = n -> n < 2 ? new Object[] {200, "{\"items\":["}
+                : new Object[] {200, "{\"items\":[{\"id\":{\"videoId\":\"ok\"}}]}"};
+
+        assertThat(api().searchVideoIds("q")).containsExactly("ok");
+        assertThat(requestUris).hasSize(2);
+    }
+
+    @Test
+    void truncatedJsonEveryTimeBecomesApiExceptionWithoutBody() {
+        responder = n -> new Object[] {200, "{\"items\":[SECRET-BODY"};
+
+        assertThatThrownBy(() -> api().searchVideoIds("q"))
+                .isInstanceOf(YouTubeApiException.class)
+                .hasMessageContaining("파싱").hasMessageNotContaining("SECRET-BODY");
+        assertThat(requestUris).hasSize(3);
+    }
+
+    @Test
     void retriesServerErrorsWithBackoffThenSucceeds() {
         responder = n -> n < 3 ? new Object[] {503, error(503, "backendError")}
                 : new Object[] {200, "{\"items\":[{\"id\":{\"videoId\":\"ok\"}}]}"};
