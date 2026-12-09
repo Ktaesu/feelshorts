@@ -16,8 +16,8 @@ spring:
   flyway:
     enabled: true
 
-# Gemini 태깅 배치 (docs/tag-guide.md 8장). 기본값은 TaggingProperties 에 있고, 여기에는 바꿀 만한 값만 둔다.
 feelshorts:
+  # Gemini 태깅 배치 (docs/tag-guide.md 8장). 기본값은 TaggingProperties 에 있고, 여기에는 바꿀 만한 값만 둔다.
   tagging:
     enabled: false              # 배치 켜기: FEELSHORTS_TAGGING_ENABLED=true (켜면 GEMINI_API_KEY 필수)
     batch-size: 20              # 한 번 실행에 처리할 영상 수 상한
@@ -35,8 +35,33 @@ feelshorts:
       fandom: [직캠, 비하인드, 컴백, 팬싸, 팬미팅, 프리뷰, 티저, 예고]
       politics: [대통령, 국회, 의원, 헌재, 탄핵, 선거, 정당]
 
-# 검수 도구 (관리자 화면 /admin/ 과 API /admin/api). 기본 꺼짐: 꺼져 있으면 /admin/** 은 404.
-# 켜기: FEELSHORTS_ADMIN_ENABLED=true + ADMIN_PASSWORD(16자 이상, 부족하면 기동 실패). HTTPS 위에서만 쓴다.
+  # YouTube 수집 배치 (HANDOVER "영상 수집 결정", docs/tag-guide.md 8-4). 기본값은 CollectProperties 에 있다.
+  collect:
+    enabled: false              # @Scheduled 켜기: FEELSHORTS_COLLECT_ENABLED=true (켜면 YOUTUBE_API_KEY 필수)
+    cron: "0 0 4 * * *"         # 매일 04:00 (zone 기준)
+    zone: Asia/Seoul
+    api-key: ${YOUTUBE_API_KEY:}   # 환경변수(.env)에서만 읽는다. 값을 여기나 코드에 쓰지 않는다
+    max-search-calls-per-run: 20   # search.list 100유닛 x 20 = 2,000유닛. 쿼터 하루 10,000유닛
+    quota:
+      daily-budget: 8000        # 수집이 하루에 쓸 상한. 나머지는 갱신 배치(videos.list) 몫
+    # 장면·상황 검색어. 일회성 수집용이라 한 번 쓴 검색어는 search-cooldown-days(30일) 동안 다시 쓰지 않는다.
+    # 앞의 7개는 HANDOVER 의 예시, 뒤 4개는 역할 커버를 위한 초안이다 (검색어 설계는 사용자 결정 필요).
+    queries:
+      - 폭싹 속았수다 명장면
+      - 반려견 감동
+      - 아버지 감동 실화
+      - 울고 싶은 날 보는 영상
+      - 귀여운 아기 동물 힐링
+      - 버스킹 감성 노래 쇼츠
+      - 힐링되는 영상
+      - 웃참 실패 영상
+      - 위로가 되는 말
+      - 힘들 때 보는 동기부여
+      - 퇴근하고 보는 위로 영상
+    playlists: []               # 큐레이션 재생목록 id. 호출당 1유닛
+
+  # 검수 도구 (관리자 화면 /admin/ 과 API /admin/api). 기본 꺼짐: 꺼져 있으면 /admin/** 은 404.
+  # 켜기: FEELSHORTS_ADMIN_ENABLED=true + ADMIN_PASSWORD(16자 이상, 부족하면 기동 실패). HTTPS 위에서만 쓴다.
   admin:
     enabled: false
     username: admin
