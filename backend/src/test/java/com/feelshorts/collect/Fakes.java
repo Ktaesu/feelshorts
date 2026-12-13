@@ -125,9 +125,11 @@ final class Fakes {
 
         @Override
         public long countByChannel(String channelId, String channelName) {
-            return saved.values().stream().filter(v -> v.getChannelId() != null
-                    ? v.getChannelId().equals(channelId)
-                    : channelName != null && channelName.equals(v.getChannel())).count();
+            return saved.values().stream().filter(v -> channelId == null
+                    ? channelName != null && channelName.equals(v.getChannel())
+                    : v.getChannelId() != null
+                            ? v.getChannelId().equals(channelId)
+                            : channelName != null && channelName.equals(v.getChannel())).count();
         }
 
         @Override

@@ -127,7 +127,8 @@ class CollectionDbTest {
         assertThat(videos.findByYoutubeId("store000003").orElseThrow().getChannelId()).isEqualTo("UCccc");
         assertThat(store.countByChannel("UCccc", "채널C")).isEqualTo(1);
         assertThat(store.countByChannel("UCccc", "다른이름")).isEqualTo(1);   // 이름이 달라도 id 가 같으면 같은 채널
-        assertThat(store.countByChannel("UCzzz", "채널C")).isZero();         // 이름만 같은 다른 채널은 세지 않는다
+        assertThat(store.countByChannel("UCzzz", "채널C")).isZero();
+        assertThat(store.countByChannel(null, "채널C")).isEqualTo(1);        // id 가 없는 후보는 id 있는 행도 이름으로 센다         // 이름만 같은 다른 채널은 세지 않는다
         assertThat(store.saveNew(new Video("store000001", "같은 id"))).isFalse(); // 예외 대신 false
     }
 

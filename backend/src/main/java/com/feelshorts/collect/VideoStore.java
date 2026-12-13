@@ -11,8 +11,9 @@ public interface VideoStore {
     Set<String> findExistingYoutubeIds(Collection<String> youtubeIds);
 
     /**
-     * 같은 채널의 영상 수 (채널당 최대 개수 판단). channel_id 가 같은 행을 센다.
-     * channel_id 컬럼(V5)이 생기기 전에 들어간 행(channel_id 가 null)은 채널 이름이 같으면 같은 채널로 본다.
+     * 같은 채널의 영상 수 (채널당 최대 개수 판단).
+     * channelId 가 있으면 channel_id 가 같은 행과, channel_id 가 없는 기존 행(V5 이전) 중 이름이 같은 행을 센다.
+     * channelId 가 없으면(API 가 안 줬을 때) channel_id 가 있든 없든 이름이 같은 행을 센다.
      */
     long countByChannel(String channelId, String channelName);
 

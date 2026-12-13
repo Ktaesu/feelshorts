@@ -198,6 +198,34 @@ class CollectionServiceTest {
     }
 
     @Test
+    void channelLimitCombinesIdAndLegacyNameRowsForTheSameCandidate() {
+        // id 없는 기존 행 2개(이름 옛이름) + 같은 실행에서 UCaaa/새이름 저장 -> UCaaa/옛이름 후보는 3개로 보고 거부
+        store.existing("old00000001", "옛이름");
+        store.existing("old00000002", "옛이름");
+        api.search("q", "same0000001", "same0000002")
+                .video(good("same0000001").channelId("UCaaa").channelTitle("새이름").build())
+                .video(good("same0000002").channelId("UCaaa").channelTitle("옛이름").build());
+
+        CollectionReport report = service(List.of("q"), 5, 3).run();
+
+        assertThat(store.saved).containsKey("same0000001").doesNotContainKey("same0000002");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
+    }
+
+    @Test
+    void channelLimitFallsBackToNameWhenCandidateHasNoIdEvenIfExistingRowsHaveIds() {
+        store.existing("old00000001", "UCaaa", "채널");
+        store.existing("old00000002", "UCaaa", "채널");
+        api.search("q", "same0000001")
+                .video(good("same0000001").channelId(null).channelTitle("채널").build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved).doesNotContainKey("same0000001");
+        assertThat(report.rejected).containsEntry("CHANNEL_LIMIT", 1);
+    }
+
+    @Test
     void fetchesInChunksOfAtMost50() {
         List<String> ids = new ArrayList<>();
         for (int i = 0; i < 120; i++) {
