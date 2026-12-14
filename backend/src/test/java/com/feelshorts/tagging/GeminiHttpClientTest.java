@@ -142,8 +142,21 @@ class GeminiHttpClientTest {
             assertThatThrownBy(() -> client("k").requestTags(REQUEST))
                     .isInstanceOfSatisfying(TagCallException.class, e -> assertThat(e.kind()).isEqualTo(Kind.PERMANENT));
         }
-        for (int s : new int[] {401, 403}) {
-            status = s;
+        status = 401;
+        assertThatThrownBy(() -> client("k").requestTags(REQUEST))
+                .isInstanceOfSatisfying(TagCallException.class, e -> assertThat(e.kind()).isEqualTo(Kind.FATAL));
+    }
+
+    @Test
+    void forbiddenForOneVideoIsPermanentButKeyProblemIsFatal() {
+        status = 403;
+        // 실제 관찰: 비공개·접근 불가 영상 하나만 이렇게 거부된다 (같은 키로 다른 영상은 200)
+        responseBody = "{\"error\":{\"code\":403,\"status\":\"PERMISSION_DENIED\",\"message\":\"The caller does not have permission\"}}";
+        assertThatThrownBy(() -> client("k").requestTags(REQUEST))
+                .isInstanceOfSatisfying(TagCallException.class, e -> assertThat(e.kind()).isEqualTo(Kind.PERMANENT))
+                .hasMessageContaining("HTTP 403");
+        for (String message : new String[] {"Your API key was reported as leaked.", "API_KEY_INVALID", "Generative Language API has not been used in project 1 before or it is disabled."}) {
+            responseBody = "{\"error\":{\"code\":403,\"status\":\"PERMISSION_DENIED\",\"message\":\"" + message + "\"}}";
             assertThatThrownBy(() -> client("k").requestTags(REQUEST))
                     .isInstanceOfSatisfying(TagCallException.class, e -> assertThat(e.kind()).isEqualTo(Kind.FATAL));
         }

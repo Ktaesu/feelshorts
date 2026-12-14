@@ -66,14 +66,25 @@ public class GeminiHttpClient implements VideoTagClient {
             return extractText(response.body());
         }
         String message = "Gemini HTTP " + status + errorSummary(response.body());
-        // 429·408·5xx(503 과부하 포함)는 일시 오류, 401·403 은 키·권한 문제라 전부 실패하므로 배치를 멈춘다.
+        // 429·408·5xx(503 과부하 포함)는 일시 오류, 401 은 키 문제라 전부 실패하므로 배치를 멈춘다.
         if (status == 429 || status == 408 || status >= 500) {
             throw new TagCallException(Kind.RETRYABLE, message);
         }
-        if (status == 401 || status == 403) {
+        if (status == 401 || (status == 403 && looksLikeKeyProblem(response.body()))) {
             throw new TagCallException(Kind.FATAL, message);
         }
+        // 403 중 키 문제로 보이지 않는 것(예: "The caller does not have permission")은 비공개·접근 불가 영상이다.
+        // 그 영상만 실패 처리해야 큐 맨 앞의 영상 하나가 뒤의 모든 영상을 막지 않는다.
+        // 키 문제를 놓쳐도 TaggingService 의 영구 실패 연속 중단(permanent-abort-streak)이 막아 준다.
         throw new TagCallException(Kind.PERMANENT, message);
+    }
+
+    /** 403 응답 본문이 키·프로젝트 단위 문제(키 무효·유출·API 비활성·결제)를 가리키는지. 영상 단위 거부와 구분한다. */
+    private static boolean looksLikeKeyProblem(String body) {
+        String text = body == null ? "" : body.toLowerCase(java.util.Locale.ROOT);
+        return text.contains("api key") || text.contains("api_key") || text.contains("leaked")
+                || text.contains("service_disabled") || text.contains("has not been used")
+                || text.contains("billing") || text.contains("consumer_suspended");
     }
 
     private URI endpoint() {
