@@ -92,7 +92,10 @@ public class HttpYouTubeApi implements YouTubeApi {
             throw new IllegalArgumentException("videos.list 는 id 를 " + MAX_IDS_PER_LIST + "개까지만 받는다: " + ids.size());
         }
         Map<String, String> params = new LinkedHashMap<>();
-        params.put("part", "snippet,contentDetails,statistics,status");
+        params.put("part", "snippet,contentDetails,statistics,status,player");
+        // 영상 비율대로 줄인 embed 크기를 받기 위한 상한 (쇼츠 판별용). part 를 더해도 videos.list 는 1유닛이다
+        params.put("maxWidth", "720");
+        params.put("maxHeight", "720");
         params.put("id", String.join(",", ids));
         params.put("maxResults", String.valueOf(MAX_IDS_PER_LIST));
         JsonNode root = get("videos", params, props.quota().listCost());
@@ -131,7 +134,9 @@ public class HttpYouTubeApi implements YouTubeApi {
                 blockedIn(content.path("regionRestriction"), props.regionCode()),
                 number(stats.path("viewCount")),
                 number(stats.path("likeCount")),
-                number(stats.path("commentCount")));
+                number(stats.path("commentCount")),
+                integer(item.path("player").path("embedWidth")),
+                integer(item.path("player").path("embedHeight")));
     }
 
     // ---- HTTP + 재시도 ----
@@ -269,6 +274,11 @@ public class HttpYouTubeApi implements YouTubeApi {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static Integer integer(JsonNode n) {
+        Long v = number(n);
+        return v == null || v <= 0 || v > Integer.MAX_VALUE ? null : v.intValue();
     }
 
     /** ISO-8601 길이(PT1M5S)를 초로. 파싱할 수 없으면 null. */

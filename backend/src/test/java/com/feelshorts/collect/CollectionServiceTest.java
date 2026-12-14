@@ -76,6 +76,18 @@ class CollectionServiceTest {
     }
 
     @Test
+    void landscapeVideoIsNotSavedAndIsCountedAsNotVertical() {
+        api.search("q", "vertical0001", "landscape001");
+        api.video(good("vertical0001").embedSize(405, 720).build())
+                .video(good("landscape001").durationSeconds(45).embedSize(720, 405).build());
+
+        CollectionReport report = service(List.of("q"), 5, 2).run();
+
+        assertThat(store.saved.keySet()).containsExactly("vertical0001");
+        assertThat(report.rejected).containsEntry("NOT_VERTICAL", 1);
+    }
+
+    @Test
     void videosAlreadyInDbAreSkippedBeforeSpendingAFetch() {
         store.existing("dupindb0001", "다른 채널");
         api.search("q", "dupindb0001", "new00000001")

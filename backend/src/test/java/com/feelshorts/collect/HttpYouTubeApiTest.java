@@ -103,6 +103,7 @@ class HttpYouTubeApiTest {
                  {"id":"v1","snippet":{"title":"제목1","description":"설명","channelId":"UC1","channelTitle":"채널1",
                    "defaultAudioLanguage":"ko","liveBroadcastContent":"none"},
                   "contentDetails":{"duration":"PT1M5S"},
+                  "player":{"embedHtml":"<iframe></iframe>","embedHeight":720,"embedWidth":405},
                   "statistics":{"viewCount":"120000","likeCount":"3000","commentCount":"250"},
                   "status":{"privacyStatus":"public","uploadStatus":"processed","embeddable":true,"madeForKids":false}},
                  {"id":"v2","snippet":{"title":"제목2","channelTitle":"채널2"},
@@ -123,14 +124,17 @@ class HttpYouTubeApiTest {
         assertThat(v1.commentCount()).isEqualTo(250L);
         assertThat(v1.defaultAudioLanguage()).isEqualTo("ko");
         assertThat(v1.blockedInRegion()).isFalse();
+        assertThat(v1.embedWidth()).isEqualTo(405);
+        assertThat(v1.embedHeight()).isEqualTo(720);
         YouTubeVideo v2 = videos.get(1);
+        assertThat(v2.embedWidth()).isNull(); // player 가 없으면 모른다
         assertThat(v2.embeddable()).isFalse();
         assertThat(v2.madeForKids()).isTrue();     // selfDeclaredMadeForKids 도 어린이용으로 본다
         assertThat(v2.likeCount()).isNull();        // 좋아요 숨김
         assertThat(v2.commentCount()).isNull();     // 댓글 꺼짐
         assertThat(v2.blockedInRegion()).isTrue();
         assertThat(URLDecoder.decode(requestUris.get(0), StandardCharsets.UTF_8))
-                .contains("id=v1,v2").contains("part=snippet,contentDetails,statistics,status");
+                .contains("id=v1,v2").contains("part=snippet,contentDetails,statistics,status,player").contains("maxWidth=720").contains("maxHeight=720");
         assertThat(ledger.used).isEqualTo(1); // videos.list 는 1유닛
     }
 

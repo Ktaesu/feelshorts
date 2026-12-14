@@ -19,7 +19,10 @@ public record YouTubeVideo(
         boolean blockedInRegion,
         Long viewCount,
         Long likeCount,
-        Long commentCount) {
+        Long commentCount,
+        /** part=player 의 embedWidth/embedHeight. 영상 비율을 따른다. 응답에 없으면 null. */
+        Integer embedWidth,
+        Integer embedHeight) {
 
     public static Builder builder(String id) {
         return new Builder(id);
@@ -44,6 +47,8 @@ public record YouTubeVideo(
         private Long viewCount = 100_000L;
         private Long likeCount = 5_000L;
         private Long commentCount = 300L;
+        private Integer embedWidth;
+        private Integer embedHeight;
 
         private Builder(String id) {
             this.id = id;
@@ -65,11 +70,12 @@ public record YouTubeVideo(
         public Builder viewCount(Long v) { viewCount = v; return this; }
         public Builder likeCount(Long v) { likeCount = v; return this; }
         public Builder commentCount(Long v) { commentCount = v; return this; }
+        public Builder embedSize(Integer w, Integer h) { embedWidth = w; embedHeight = h; return this; }
 
         public YouTubeVideo build() {
             return new YouTubeVideo(id, title, description, channelId, channelTitle, defaultLanguage,
                     defaultAudioLanguage, durationSeconds, embeddable, madeForKids, privacyStatus, uploadStatus,
-                    liveBroadcastContent, blockedInRegion, viewCount, likeCount, commentCount);
+                    liveBroadcastContent, blockedInRegion, viewCount, likeCount, commentCount, embedWidth, embedHeight);
         }
     }
 }
