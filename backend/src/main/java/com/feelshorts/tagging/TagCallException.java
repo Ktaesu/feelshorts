@@ -8,6 +8,11 @@ public class TagCallException extends RuntimeException {
         RETRYABLE,
         /** 재시도해도 소용없는 영상별 오류 (예: 400 비공개·삭제된 영상). 바로 재처리 큐로 간다. */
         PERMANENT,
+        /**
+         * 키 단서 없는 403 (프로젝트·계정·영상 어느 쪽 거부인지 알 수 없음). 영상 상태(tag_attempts, is_available)를 바꾸지 않고
+         * 이번 배치에서만 건너뛴다. 연속으로 나오면 배치를 멈춘다.
+         */
+        FORBIDDEN,
         /** 설정·인증 문제 (키 없음, 401/403) 또는 중단. 모든 영상에 해당하므로 영상을 실패 처리하지 않고 배치를 멈춘다. */
         FATAL
     }

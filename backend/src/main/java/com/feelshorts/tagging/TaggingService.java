@@ -35,7 +35,7 @@ public class TaggingService {
     /** 응답 규칙 위반 시 재시도 횟수 (8-4 8번: 재시도 1회 = 최대 2번 호출). */
     private static final int MAX_RESPONSE_ATTEMPTS = 2;
 
-    public enum Outcome { TAGGED, INVALID_PENDING, QUEUED, QUEUED_PERMANENT, UNAVAILABLE, SKIPPED }
+    public enum Outcome { TAGGED, INVALID_PENDING, QUEUED, QUEUED_PERMANENT, UNAVAILABLE, SKIPPED, FORBIDDEN_SKIPPED }
 
     public record BatchResult(int tagged, int invalidPending, int queued, int skipped, boolean aborted,
             int unavailable) {
@@ -79,10 +79,11 @@ public class TaggingService {
                     case INVALID_PENDING -> invalid++;
                     case QUEUED, QUEUED_PERMANENT -> queued++;
                     case UNAVAILABLE -> unavailable++;
-                    case SKIPPED -> skipped++;
+                    case SKIPPED, FORBIDDEN_SKIPPED -> skipped++;
                 }
                 // 영구 실패가 줄줄이 나오면 영상 문제가 아니라 요청 형식 문제일 수 있다: 더 많은 영상을 건드리기 전에 멈춘다.
-                permanentStreak = (outcome == Outcome.QUEUED_PERMANENT || outcome == Outcome.UNAVAILABLE)
+                permanentStreak = (outcome == Outcome.QUEUED_PERMANENT || outcome == Outcome.UNAVAILABLE
+                        || outcome == Outcome.FORBIDDEN_SKIPPED)
                         ? permanentStreak + 1 : (outcome == Outcome.SKIPPED ? permanentStreak : 0);
                 if (permanentStreak >= props.queue().permanentAbortStreak()) {
                     log.error("태깅 배치 중단: 영구 실패가 연속 {}번 나왔다. 요청 형식이나 모델 설정을 확인하세요.", permanentStreak);
@@ -134,6 +135,11 @@ public class TaggingService {
             } catch (TagCallException e) {
                 if (e.kind() == Kind.FATAL) {
                     throw e;
+                }
+                if (e.kind() == Kind.FORBIDDEN) {
+                    // 영상 상태를 건드리지 않는다: 권한이 복구되면 다음 배치에서 그대로 다시 시도된다.
+                    log.warn("영상 {} 이번 배치에서 건너뜀 (403, 상태 변경 없음): {}", video.getYoutubeId(), e.getMessage());
+                    return Outcome.FORBIDDEN_SKIPPED;
                 }
                 return markQueued(video, e);
             }

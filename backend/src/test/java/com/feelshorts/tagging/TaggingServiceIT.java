@@ -449,6 +449,25 @@ class TaggingServiceIT {
     }
 
     @Test
+    void forbiddenWithoutKeyClueKeepsVideoStateAndIsRetriedNextBatch() {
+        save("forb0000001", "막힌 영상");
+        save("forb0000002", "정상 영상");
+        client.will("forb0000001", new TagCallException(Kind.FORBIDDEN, "Gemini HTTP 403 PERMISSION_DENIED"));
+        client.will("forb0000002", TagResponses.validJson());
+
+        BatchResult r = service.runBatch();
+
+        assertThat(r.aborted()).isFalse();
+        assertThat(reload("forb0000002").getTaggedAt()).isNotNull(); // 뒤 영상은 막히지 않는다
+        Video blocked = reload("forb0000001");
+        assertThat(blocked.getTagAttempts()).isZero();
+        assertThat(blocked.isAvailable()).isTrue();
+        assertThat(blocked.getTagFailedAt()).isNull();
+        assertThat(blocked.getTaggedAt()).isNull();
+        assertThat(videos.findTaggingTargetIds(10, 5)).contains(blocked.getId()); // 다음 배치 대상
+    }
+
+    @Test
     void invalidResponseIsDiscardedAndRetriedOnce() {
         save("invalid0001", "첫 응답이 규칙 위반");
         var bad = TagResponses.valid();
