@@ -86,7 +86,6 @@ final class TagResponses {
                         Duration.ofSeconds(5), Duration.ofSeconds(15), Duration.ofSeconds(30), Duration.ofSeconds(60))),
                 new TaggingProperties.Gemini("test-key-not-real", "http://localhost:0/v1beta",
                         Duration.ofSeconds(2), Duration.ofSeconds(5)),
-                new TaggingProperties.ExcludeKeywords(List.of("롤", "LCK"), List.of("직캠", "비하인드"), List.of("국회")),
                 new TaggingProperties.Queue(5, 500, 3));
     }
 }

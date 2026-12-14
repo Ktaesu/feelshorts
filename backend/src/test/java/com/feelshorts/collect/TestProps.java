@@ -16,9 +16,7 @@ final class TestProps {
                 new CollectProperties.Quota(10_000, budget, 100, 1),
                 new CollectProperties.Retry(List.of(Duration.ofSeconds(5), Duration.ofSeconds(15)),
                         Duration.ofSeconds(2), Duration.ofSeconds(5)),
-                new CollectProperties.Filter(8, 180, 60, 50_000, 0.01, 50, maxPerChannel),
-                new CollectProperties.ExcludeKeywords(
-                        List.of("롤", "리그오브레전드", "LCK"), List.of("직캠", "비하인드"), List.of("대통령", "탄핵")));
+                new CollectProperties.Filter(8, 180, 60, 50_000, 0.01, 50, maxPerChannel));
     }
 
     /** 로컬 가짜 서버용: 재시도 대기 2번(총 3회 시도), 예산 8,000. */
@@ -33,8 +31,7 @@ final class TestProps {
                 new CollectProperties.Quota(10_000, 8000, 100, 1),
                 new CollectProperties.Retry(List.of(Duration.ofSeconds(5), Duration.ofSeconds(15)),
                         Duration.ofSeconds(2), readTimeout),
-                new CollectProperties.Filter(8, 180, 60, 50_000, 0.01, 50, 2),
-                new CollectProperties.ExcludeKeywords(List.of(), List.of(), List.of()));
+                new CollectProperties.Filter(8, 180, 60, 50_000, 0.01, 50, 2));
     }
 
     static CollectProperties defaults() {

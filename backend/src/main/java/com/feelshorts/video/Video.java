@@ -38,6 +38,10 @@ public class Video {
 
     private String channel;
 
+    /** YouTube 채널 id (V5). 채널당 상한 집계에 쓴다. 이 컬럼이 생기기 전 행은 null. */
+    @Column(name = "channel_id", length = 64)
+    private String channelId;
+
     /** 초 단위. */
     private Integer duration;
 
@@ -155,6 +159,8 @@ public class Video {
     public void setTitle(String title) { this.title = title; }
     public String getChannel() { return channel; }
     public void setChannel(String channel) { this.channel = channel; }
+    public String getChannelId() { return channelId; }
+    public void setChannelId(String channelId) { this.channelId = channelId; }
     public Integer getDuration() { return duration; }
     public void setDuration(Integer duration) { this.duration = duration; }
     public Instant getCreatedAt() { return createdAt; }

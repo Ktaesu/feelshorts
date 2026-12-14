@@ -1,10 +1,10 @@
 package com.feelshorts.collect;
 
+import com.feelshorts.common.ExcludeKeywordMatcher;
 import com.feelshorts.video.Video;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +73,6 @@ public class CollectionService {
     private void execute(CollectionReport report) {
         Set<String> seen = new HashSet<>();
         Set<String> counted = new HashSet<>(); // 후보 수 집계용. 조회 실패로 seen 에서 빠졌다가 다시 만나도 한 번만 센다
-        Map<String, Long> channelCounts = new HashMap<>();
         int consecutiveFailures = 0;
 
         List<Source> sources = new ArrayList<>();
@@ -104,7 +103,7 @@ public class CollectionService {
                 List<String> ids = isSearch ? api.searchVideoIds(source.key) : api.playlistVideoIds(source.key);
                 int savedBefore = report.saved;
                 try {
-                    process(ids, seen, counted, channelCounts, report);
+                    process(ids, seen, counted, report);
                 } finally {
                     // 검색 자체는 쿼터를 썼으므로 처리 중 멈춰도 기록한다 (같은 검색을 다시 돌리지 않게)
                     searchLog.record(source.kind, source.key, cost, ids.size(), report.saved - savedBefore);
@@ -126,7 +125,7 @@ public class CollectionService {
     }
 
     /** 후보 id 들을 중복 제거 → 조회 → 필터 → 저장한다. */
-    private void process(List<String> ids, Set<String> seen, Set<String> counted, Map<String, Long> channelCounts,
+    private void process(List<String> ids, Set<String> seen, Set<String> counted,
                          CollectionReport report) {
         List<String> fresh = new ArrayList<>();
         for (String id : ids) {
@@ -153,12 +152,12 @@ public class CollectionService {
             }
             report.missing += chunk.size() - videos.size();
             for (YouTubeVideo v : videos) {
-                saveIfAccepted(v, channelCounts, report);
+                saveIfAccepted(v, report);
             }
         }
     }
 
-    private boolean saveIfAccepted(YouTubeVideo v, Map<String, Long> channelCounts, CollectionReport report) {
+    private boolean saveIfAccepted(YouTubeVideo v, CollectionReport report) {
         CandidateFilter.Decision decision = filter.evaluate(v);
         if (!decision.accepted()) {
             report.reject(decision.reject().name());
@@ -166,17 +165,16 @@ public class CollectionService {
         }
         String channel = truncate(v.channelTitle(), 255);
         int limit = props.filter().maxPerChannel();
-        long count = 0;
-        if (limit > 0 && channel != null) {
-            count = channelCounts.computeIfAbsent(channel, store::countByChannel);
-            if (count >= limit) {
-                report.reject("CHANNEL_LIMIT");
-                return false;
-            }
+        String channelId = v.channelId() == null || v.channelId().isBlank() ? null : truncate(v.channelId(), 64);
+        // 채널당 상한은 저장된 행을 매번 DB 에서 센다. 저장 직후 반영되고, id·이름 조합에 따른 집계 규칙은 store 한 곳에만 있다.
+        if (limit > 0 && (channelId != null || channel != null) && store.countByChannel(channelId, channel) >= limit) {
+            report.reject("CHANNEL_LIMIT");
+            return false;
         }
 
         Video video = new Video(v.id(), v.title() == null ? "" : v.title());
         video.setChannel(channel);
+        video.setChannelId(channelId);
         video.setDuration(v.durationSeconds());
         video.setExcludeCandidate(excludeMatcher.matches(v.title(), v.channelTitle(), v.description()));
         video.setNeedsReview(decision.needsHumanCheck());
@@ -187,7 +185,6 @@ public class CollectionService {
             report.duplicatesInDb++; // 조회와 저장 사이에 다른 실행이 넣었다
             return false;
         }
-        if (limit > 0 && channel != null) channelCounts.put(channel, count + 1);
         report.saved++;
         if (video.isExcludeCandidate()) report.excludeCandidates++;
         if (video.isNeedsReview()) report.needsHumanCheck++;

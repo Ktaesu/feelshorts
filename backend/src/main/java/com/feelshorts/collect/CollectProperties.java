@@ -34,8 +34,7 @@ public record CollectProperties(
         @DefaultValue("3") int maxConsecutiveFailures,
         @DefaultValue Quota quota,
         @DefaultValue Retry retry,
-        @DefaultValue Filter filter,
-        @DefaultValue ExcludeKeywords excludeKeywords) {
+        @DefaultValue Filter filter) {
 
     public record Quota(
             /** YouTube 의 일일 한도. 쿼터 소진 응답을 받으면 오늘 사용량을 이 값으로 채운다. */
@@ -67,16 +66,5 @@ public record CollectProperties(
             @DefaultValue("0.01") double minLikeRatio,
             @DefaultValue("50") long minComments,
             @DefaultValue("2") int maxPerChannel) {
-    }
-
-    /** 8-4 10번 제외 후보 키워드 (초기값). 코드 수정 없이 yml 에서 바꾼다. 띄어쓰기·대소문자는 무시하고 비교한다. */
-    public record ExcludeKeywords(
-            @DefaultValue({"롤", "리그오브레전드", "LCK", "프로게이머", "쇼메이커", "페이커", "스트리머 클립"}) List<String> game,
-            @DefaultValue({"직캠", "비하인드", "컴백", "팬싸", "팬미팅", "프리뷰", "티저", "예고"}) List<String> fandom,
-            @DefaultValue({"대통령", "국회", "의원", "헌재", "탄핵", "선거", "정당"}) List<String> politics) {
-
-        public List<String> all() {
-            return java.util.stream.Stream.of(game, fandom, politics).flatMap(List::stream).toList();
-        }
     }
 }

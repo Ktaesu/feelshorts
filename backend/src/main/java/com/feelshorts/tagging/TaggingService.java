@@ -1,5 +1,6 @@
 package com.feelshorts.tagging;
 
+import com.feelshorts.common.ExcludeKeywordMatcher;
 import com.feelshorts.tagging.TagCallException.Kind;
 import com.feelshorts.video.Video;
 import com.feelshorts.video.VideoRepository;
@@ -46,12 +47,12 @@ public class TaggingService {
     private final TagCallRetrier retrier;
     private final TagResponseParser parser;
     private final TaggingPolicy policy;
-    private final ExcludeCandidateDetector excludeDetector;
+    private final ExcludeKeywordMatcher excludeDetector;
     private final TaggingProperties props;
     private final Clock clock;
 
     public TaggingService(VideoRepository videos, VideoTagClient client, TagCallRetrier retrier,
-            TagResponseParser parser, TaggingPolicy policy, ExcludeCandidateDetector excludeDetector,
+            TagResponseParser parser, TaggingPolicy policy, ExcludeKeywordMatcher excludeDetector,
             TaggingProperties props, Clock clock) {
         this.videos = videos;
         this.client = client;
