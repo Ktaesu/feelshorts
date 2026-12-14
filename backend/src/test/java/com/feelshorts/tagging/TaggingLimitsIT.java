@@ -94,4 +94,23 @@ class TaggingLimitsIT {
         assertThat(videos.findByYoutubeId("perm000004xx").orElseThrow().getTagAttempts()).isZero();
         assertThat(videos.findByYoutubeId("perm000001xx").orElseThrow().isAvailable()).isTrue();
     }
+
+    @Test
+    void threeConsecutiveForbiddenStopTheBatchWithoutChangingAnyVideoState() {
+        for (int i = 1; i <= 4; i++) {
+            save("forb00000" + i + "xx");
+            client.will("forb00000" + i + "xx", new TagCallException(Kind.FORBIDDEN, "Gemini HTTP 403 PERMISSION_DENIED"));
+        }
+
+        BatchResult r = service.runBatch();
+
+        assertThat(r.aborted()).isTrue();
+        assertThat(client.calls).as("3번째 403 뒤 멈춤, 4번째는 건드리지 않음").hasSize(3);
+        for (int i = 1; i <= 4; i++) {
+            var v = videos.findByYoutubeId("forb00000" + i + "xx").orElseThrow();
+            assertThat(v.getTagAttempts()).isZero();
+            assertThat(v.isAvailable()).isTrue();
+            assertThat(v.getTagFailedAt()).isNull();
+        }
+    }
 }

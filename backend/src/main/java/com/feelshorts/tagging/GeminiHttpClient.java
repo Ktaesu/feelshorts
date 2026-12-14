@@ -73,9 +73,11 @@ public class GeminiHttpClient implements VideoTagClient {
         if (status == 401 || (status == 403 && looksLikeKeyProblem(response.body()))) {
             throw new TagCallException(Kind.FATAL, message);
         }
-        // 403 중 키 문제로 보이지 않는 것(예: "The caller does not have permission")은 비공개·접근 불가 영상이다.
-        // 그 영상만 실패 처리해야 큐 맨 앞의 영상 하나가 뒤의 모든 영상을 막지 않는다.
-        // 키 문제를 놓쳐도 TaggingService 의 영구 실패 연속 중단(permanent-abort-streak)이 막아 준다.
+        // 403 중 키 문제로 보이지 않는 것(예: "The caller does not have permission")은 비공개·접근 불가 영상일 수도,
+        // 프로젝트·계정 단위 거부일 수도 있어 구분할 수 없다. 영상 상태는 바꾸지 않고 이번 배치에서만 건너뛰게 한다.
+        if (status == 403) {
+            throw new TagCallException(Kind.FORBIDDEN, message);
+        }
         throw new TagCallException(Kind.PERMANENT, message);
     }
 
