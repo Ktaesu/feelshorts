@@ -12,6 +12,7 @@ export function buildPlayerHtml(youtubeId: string): string {
   const id = JSON.stringify(youtubeId);
   return `<!DOCTYPE html>
 <html><head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -31,7 +32,7 @@ window.cmd=function(c){
 function onYouTubeIframeAPIReady(){
   player=new YT.Player('player',{
     width:'100%',height:'100%',videoId:${id},
-    playerVars:{autoplay:1,mute:1,controls:0,playsinline:1,rel:0,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,loop:1,playlist:${id}},
+    playerVars:{origin:${JSON.stringify(PLAYER_BASE_URL)},autoplay:1,mute:1,controls:0,playsinline:1,rel:0,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,loop:1,playlist:${id}},
     events:{
       onReady:function(e){e.target.mute();e.target.playVideo();post({type:'ready'});},
       onStateChange:function(e){post({type:'state',data:e.data});},

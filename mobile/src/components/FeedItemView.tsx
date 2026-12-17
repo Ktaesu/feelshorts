@@ -29,7 +29,7 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
   }, [active]);
 
   const onError = useCallback(
-    (code: number) => onUnplayable(item.youtubeId, interpretEmbedError(code).message),
+    (code: number) => onUnplayable(item.youtubeId, `${interpretEmbedError(code).message} (오류 ${code})`),
     [item.youtubeId, onUnplayable],
   );
 
