@@ -65,6 +65,8 @@ public record CollectProperties(
             @DefaultValue("50000") long minViews,
             @DefaultValue("0.01") double minLikeRatio,
             @DefaultValue("50") long minComments,
-            @DefaultValue("2") int maxPerChannel) {
+            @DefaultValue("2") int maxPerChannel,
+            /** embed 가로/세로 비율이 이 값을 넘으면 가로 영상으로 보고 버린다 (1.0 = 정사각형까지 허용). 0 이면 끈다. 크기를 모르면 통과. */
+            @DefaultValue("1.0") double maxAspectRatio) {
     }
 }

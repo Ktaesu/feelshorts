@@ -27,6 +27,15 @@ class CandidateFilterTest {
     }
 
     @Test
+    void landscapeVideoIsRejected_portraitSquareAndUnknownPass() {
+        assertRejected(ok().embedSize(720, 405).build(), Reject.NOT_VERTICAL); // 16:9, 30초라도 가로
+        assertThat(filter.evaluate(ok().embedSize(405, 720).build()).accepted()).isTrue();
+        assertThat(filter.evaluate(ok().embedSize(720, 720).build()).accepted()).isTrue();
+        assertThat(filter.evaluate(ok().build()).accepted()).isTrue(); // 크기를 모르면 통과
+        assertThat(filter.evaluate(ok().embedSize(720, null).build()).accepted()).isTrue();
+    }
+
+    @Test
     void notEmbeddableIsRejected_andUnknownEmbeddableToo() {
         assertRejected(ok().embeddable(false).build(), Reject.NOT_EMBEDDABLE);
         assertRejected(ok().embeddable(null).build(), Reject.NOT_EMBEDDABLE);

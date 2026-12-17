@@ -20,6 +20,7 @@ public class CandidateFilter {
         DURATION_UNKNOWN,
         TOO_SHORT,
         TOO_LONG,          // 쇼츠 판별 상한 초과 (기본 180초)
+        NOT_VERTICAL,      // 가로 영상 (embed 비율이 maxAspectRatio 초과)
         NOT_KOREAN,
         LOW_VIEWS,
         LOW_LIKE_RATIO,    // 좋아요를 숨겼으면 비율을 알 수 없어 버린다
@@ -52,6 +53,11 @@ public class CandidateFilter {
         if (d == null) return reject(Reject.DURATION_UNKNOWN);
         if (d < f.minDurationSeconds()) return reject(Reject.TOO_SHORT);
         if (d > f.maxDurationSeconds()) return reject(Reject.TOO_LONG);
+
+        if (f.maxAspectRatio() > 0 && v.embedWidth() != null && v.embedHeight() != null
+                && (double) v.embedWidth() / v.embedHeight() > f.maxAspectRatio()) {
+            return reject(Reject.NOT_VERTICAL);
+        }
 
         if (!isKorean(v)) return reject(Reject.NOT_KOREAN);
 
