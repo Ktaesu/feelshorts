@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import { buildPlayerHtml, parsePlayerMessage, PLAYER_BASE_URL } from "../lib/playerHtml";
+import { buildPlayerHtml, isAllowedPlayerUrl, parsePlayerMessage, PLAYER_BASE_URL } from "../lib/playerHtml";
 
 interface Props {
   youtubeId: string;
@@ -36,8 +36,19 @@ export function PlayerWebView({ youtubeId, width, height, playing, muted, onErro
       if (!m) return;
       if (m.type === "ready") setReady(true);
       else if (m.type === "error") onError(m.data);
+      else if (m.type === "log" && __DEV__) console.log(`[player ${youtubeId}] ${m.data}`);
     },
-    [onError],
+    [onError, youtubeId],
+  );
+
+  // Android 는 iframe 내비게이션에도 이 콜백을 부를 수 있고 프레임을 구분할 수 없으므로, YouTube/Google 계열은 모두 허용한다.
+  const onShouldStart = useCallback(
+    (r: { url: string }) => {
+      const ok = isAllowedPlayerUrl(r.url);
+      if (!ok && __DEV__) console.log(`[player ${youtubeId}] blocked navigation ${r.url}`);
+      return ok;
+    },
+    [youtubeId],
   );
 
   return (
@@ -55,7 +66,10 @@ export function PlayerWebView({ youtubeId, width, height, playing, muted, onErro
       bounces={false}
       overScrollMode="never"
       setSupportMultipleWindows={false}
-      onShouldStartLoadWithRequest={(r) => r.url === "about:blank" || r.url.startsWith(PLAYER_BASE_URL) || r.url.startsWith("https://www.youtube-nocookie.com") || r.url.startsWith("https://www.google.com") || r.url.startsWith("https://googleads.g.doubleclick.net")}
+      onShouldStartLoadWithRequest={onShouldStart}
+      onError={(e) => console.warn(`[player ${youtubeId}] load error`, e.nativeEvent.code, e.nativeEvent.description, e.nativeEvent.url)}
+      onHttpError={(e) => console.warn(`[player ${youtubeId}] http error`, e.nativeEvent.statusCode, e.nativeEvent.url)}
+      onRenderProcessGone={(e) => console.warn(`[player ${youtubeId}] render process gone`, e.nativeEvent.didCrash)}
     />
   );
 }
