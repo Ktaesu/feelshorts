@@ -1,5 +1,5 @@
 /**
- * react-native-youtube-iframe 의 onError 는 YouTube 오류 코드를 이름 문자열로 바꿔서 준다.
+ * (참고) react-native-youtube-iframe 같은 래퍼는 YouTube 오류 코드를 이름 문자열로 바꿔서 준다.
  *   2 → invalid_parameter, 5 → HTML5_error, 100 → video_not_found, 101/150 → embed_not_allowed
  * 그 표에 없는 코드(152 등)는 undefined 로 온다. 어떤 값이든 onError 가 불렸다면 그 영상은 재생할 수 없으니 건너뛴다.
  * 숫자 코드(100/101/150/152 등)가 직접 오는 경우도 같이 처리한다.

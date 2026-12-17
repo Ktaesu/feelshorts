@@ -3,7 +3,7 @@
 감정(역할)을 고르면 그 감정의 YouTube Shorts 를 풀스크린 세로 피드로 보여 주는 Android 앱의 첫 버전이다.
 로그인·즐겨찾기·검색은 없다(익명 사용). iOS 는 이번 범위 밖이다.
 
-- 감정 선택 → 피드. 화면 하나에 영상 하나(`FlatList` `pagingEnabled`), **활성 영상만** `react-native-youtube-iframe` 으로 재생하고 넘기면 이전 플레이어는 언마운트한다(플레이어 동시 1개).
+- 감정 선택 → 피드. 화면 하나에 영상 하나(`FlatList` `pagingEnabled`), **활성 영상만** `직접 만든 YouTube IFrame 플레이어(WebView)` 으로 재생하고 넘기면 이전 플레이어는 언마운트한다(플레이어 동시 1개).
 - 자동재생은 음소거로 시작하고 `소리 켜기` 버튼으로 켠다. 영상을 탭하면 일시정지/재생.
 - 남은 영상이 3개 이하면 `nextCursor` 로 다음 페이지를 불러온다.
 - 임베드 오류(삭제·비공개·퍼가기 금지 등)는 안내 후 다음 영상으로 자동으로 넘어간다.
@@ -68,6 +68,6 @@ src/components/FeedItemView.tsx  활성일 때만 플레이어 마운트
 
 ## 알려진 한계
 
-- `react-native-youtube-iframe` 은 YouTube 오류를 이름(`video_not_found`, `embed_not_allowed` 등)으로 바꿔 주고 표에 없는 코드(152 등)는 `undefined` 로 준다. 어떤 값이든 오류 콜백이 오면 건너뛴다.
+- `직접 만든 YouTube IFrame 플레이어(WebView)` 은 YouTube 오류를 이름(`video_not_found`, `embed_not_allowed` 등)으로 바꿔 주고 표에 없는 코드(152 등)는 `undefined` 로 준다. 어떤 값이든 오류 콜백이 오면 건너뛴다.
 - 이 라이브러리는 GitHub Pages 에 호스팅된 iframe 래퍼 페이지를 로드한다. 해당 호스트가 막히면 재생이 안 된다.
 - 실기기 자동재생·소리·스와이프 동작은 기기별로 확인이 필요하다 (PR 설명 참고).
