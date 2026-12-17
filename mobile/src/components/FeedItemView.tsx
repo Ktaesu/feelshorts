@@ -17,10 +17,11 @@ interface Props {
   hasNext: boolean;
   onUnplayable: (youtubeId: string, message: string) => void;
   onNext: () => void;
+  onForcedMute: () => void;
 }
 
 /** 활성일 때만 플레이어를 마운트한다. 비활성이 되면 언마운트되어 재생이 멈춘다. */
-export function FeedItemView({ item, width, height, active, soundOn, blockedMessage, hasNext, onUnplayable, onNext }: Props) {
+export function FeedItemView({ item, width, height, active, soundOn, blockedMessage, hasNext, onUnplayable, onNext, onForcedMute }: Props) {
   const insets = useSafeAreaInsets();
   const [playing, setPlaying] = useState(true);
 
@@ -40,7 +41,7 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
     <View style={{ width, height, backgroundColor: "#000" }}>
       {showPlayer ? (
         <>
-          <PlayerWebView youtubeId={item.youtubeId} width={width} height={height} playing={playing} muted={!soundOn} onError={onError} />
+          <PlayerWebView youtubeId={item.youtubeId} width={width} height={height} playing={playing} muted={!soundOn} onError={onError} onForcedMute={onForcedMute} />
           {/* 웹뷰가 터치를 가로채면 세로 스와이프가 FlatList 로 전달되지 않으므로 투명 레이어가 터치를 받고, 탭하면 일시정지/재생한다. */}
           <Pressable
             style={StyleSheet.absoluteFill}

@@ -79,3 +79,15 @@ describe("isAllowedPlayerUrl", () => {
     expect(isAllowedPlayerUrl(url)).toBe(false);
   });
 });
+
+describe("소리 켠 시작", () => {
+  it("startMuted=false 면 mute 0 으로 시작하고 음소거 대체 경로가 있다", () => {
+    const html = buildPlayerHtml("ydLxvb41A4s", false);
+    expect(html).toContain("autoplay:1,mute:0");
+    expect(html).toContain("forceMute");
+    expect(parsePlayerMessage('{"type":"forcedMute"}')).toEqual({ type: "forcedMute" });
+  });
+  it("기본값은 음소거 시작", () => {
+    expect(buildPlayerHtml("ydLxvb41A4s")).toContain("autoplay:1,mute:1");
+  });
+});

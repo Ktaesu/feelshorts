@@ -10,13 +10,17 @@ interface Props {
   playing: boolean;
   muted: boolean;
   onError: (code: number) => void;
+  /** 소리를 켠 자동재생이 막혀 음소거로 바뀌었을 때 */
+  onForcedMute?: () => void;
 }
 
-/** 영역 전체를 채우는 YouTube 플레이어. 마운트되면 음소거로 자동재생을 시작한다. */
-export function PlayerWebView({ youtubeId, width, height, playing, muted, onError }: Props) {
+/** 영역 전체를 채우는 YouTube 플레이어. 마운트되면 자동재생을 시작한다(소리를 켠 상태가 막히면 음소거로 대체). */
+export function PlayerWebView({ youtubeId, width, height, playing, muted, onError, onForcedMute }: Props) {
   const web = useRef<WebView<object>>(null);
   const [ready, setReady] = useState(false);
-  const source = useMemo(() => ({ html: buildPlayerHtml(youtubeId), baseUrl: PLAYER_BASE_URL }), [youtubeId]);
+  // 시작 음소거 여부는 마운트 시점 값만 쓴다 (이후 변경은 명령으로 보낸다).
+  const startMuted = useRef(muted).current;
+  const source = useMemo(() => ({ html: buildPlayerHtml(youtubeId, startMuted), baseUrl: PLAYER_BASE_URL }), [youtubeId, startMuted]);
 
   const send = useCallback((cmd: "play" | "pause" | "mute" | "unmute") => {
     web.current?.injectJavaScript(`window.cmd && window.cmd(${JSON.stringify(cmd)}); true;`);
@@ -36,9 +40,10 @@ export function PlayerWebView({ youtubeId, width, height, playing, muted, onErro
       if (!m) return;
       if (m.type === "ready") setReady(true);
       else if (m.type === "error") onError(m.data);
+      else if (m.type === "forcedMute") onForcedMute?.();
       else if (m.type === "log" && __DEV__) console.log(`[player ${youtubeId}] ${m.data}`);
     },
-    [onError, youtubeId],
+    [onError, onForcedMute, youtubeId],
   );
 
   // Android 는 iframe 내비게이션에도 이 콜백을 부를 수 있고 프레임을 구분할 수 없으므로, YouTube/Google 계열은 모두 허용한다.

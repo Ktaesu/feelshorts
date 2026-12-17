@@ -22,11 +22,16 @@ export const PLAYER_BASE_URL = `${PLAYER_ORIGIN}/`;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{6,20}$/;
 
-export function buildPlayerHtml(youtubeId: string): string {
+/**
+ * startMuted=false 면 소리를 켠 채로 자동재생을 시도한다. 막히면(onAutoplayBlocked 또는 2.5초 안에 재생이 안 시작되면)
+ * 음소거로 다시 재생하고 앱에 forcedMute 를 알려 '소리 켜기' 상태로 돌린다.
+ */
+export function buildPlayerHtml(youtubeId: string, startMuted = true): string {
   if (!ID_PATTERN.test(youtubeId)) throw new Error("잘못된 youtubeId");
   const id = JSON.stringify(youtubeId);
   const origin = JSON.stringify(PLAYER_ORIGIN);
   const referrer = JSON.stringify(PLAYER_BASE_URL);
+  const muteFlag = startMuted ? 1 : 0;
   return `<!DOCTYPE html>
 <html><head>
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -52,15 +57,17 @@ window.cmd=function(c){
   else if(c==='mute')player.mute();
   else if(c==='unmute'){player.unMute();player.setVolume(100);}
 };
+var forced=false;
+function forceMute(why){if(forced)return;forced=true;log('fallback to muted: '+why);player.mute();player.playVideo();post({type:'forcedMute'});}
 function onYouTubeIframeAPIReady(){
   apiReady = true;
   player=new YT.Player('player',{
     width:'100%',height:'100%',videoId:${id},
-    playerVars:{origin:${origin},widget_referrer:${referrer},enablejsapi:1,autoplay:1,mute:1,controls:0,playsinline:1,rel:0,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,loop:1,playlist:${id}},
+    playerVars:{origin:${origin},widget_referrer:${referrer},enablejsapi:1,autoplay:1,mute:${muteFlag},controls:0,playsinline:1,rel:0,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,loop:1,playlist:${id}},
     events:{
-      onReady:function(e){e.target.mute();e.target.playVideo();post({type:'ready'});},
+      onReady:function(e){if(${muteFlag})e.target.mute();e.target.playVideo();post({type:'ready'});if(!${muteFlag})setTimeout(function(){var st=player.getPlayerState();if(st!==1&&st!==3)forceMute('not playing after 2.5s, state='+st);},2500);},
       onStateChange:function(e){post({type:'state',data:e.data});},
-      onAutoplayBlocked:function(){log('autoplay blocked');},
+      onAutoplayBlocked:function(){log('autoplay blocked');if(!${muteFlag})forceMute('autoplay blocked');},
       onError:function(e){log('player onError '+e.data);post({type:'error',data:Number(e.data)});}
     }
   });
@@ -74,6 +81,7 @@ export type PlayerMessage =
   | { type: "ready" }
   | { type: "state"; data: number }
   | { type: "error"; data: number }
+  | { type: "forcedMute" }
   | { type: "log"; data: string };
 
 /** WebView onMessage 의 문자열을 해석한다. 형식이 아니면 null. */
@@ -81,6 +89,7 @@ export function parsePlayerMessage(raw: string): PlayerMessage | null {
   try {
     const m = JSON.parse(raw) as { type?: unknown; data?: unknown };
     if (m.type === "ready") return { type: "ready" };
+    if (m.type === "forcedMute") return { type: "forcedMute" };
     if ((m.type === "state" || m.type === "error") && typeof m.data === "number" && Number.isFinite(m.data))
       return { type: m.type, data: m.data };
     if (m.type === "log" && typeof m.data === "string") return { type: "log", data: m.data };

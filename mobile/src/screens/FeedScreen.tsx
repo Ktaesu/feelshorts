@@ -25,7 +25,7 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
   const [state, dispatch] = useReducer(feedReducer, initialFeedState);
   const [activeIndex, setActiveIndex] = useState(0);
   const [blocked, setBlocked] = useState<ReadonlyMap<string, string>>(new Map());
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const list = useRef<FlatList<Row>>(null);
@@ -97,6 +97,7 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
     return () => clearTimeout(t);
   }, [currentMessage, activeIndex, scrollToIndex]);
 
+  const forceMute = useCallback(() => setSoundOn(false), []);
   const markBlocked = useCallback((id: string, message: string) => setBlocked((m) => new Map(m).set(id, message)), []);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
@@ -137,10 +138,11 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
           hasNext={index + 1 <= count}
           onUnplayable={markBlocked}
           onNext={() => scrollToIndex(index + 1)}
+          onForcedMute={forceMute}
         />
       );
     },
-    [size, state.moreError, state.nextCursor, loadMore, onBack, activeIndex, soundOn, blocked, count, markBlocked, scrollToIndex],
+    [size, state.moreError, state.nextCursor, loadMore, onBack, activeIndex, soundOn, blocked, count, markBlocked, forceMute, scrollToIndex],
   );
 
   return (
