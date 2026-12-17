@@ -26,10 +26,23 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
   const insets = useSafeAreaInsets();
   const player = useRef<YoutubeIframeRef>(null);
   const [playing, setPlaying] = useState(true);
+  // 라이브러리는 play/mute 변경을 postMessage 로 보내는데, 플레이어가 준비되기 전에 보낸 명령은 사라진다.
+  // 그래서 onReady 이후에 값이 바뀌도록 만들어 명령이 확실히 전달되게 한다.
+  const [ready, setReady] = useState(false);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
     if (active) setPlaying(true);
   }, [active]);
+
+  const onReady = useCallback(() => setReady(true), []);
+
+  // 음소거 명령이 먼저 도착한 뒤에 재생을 시작한다 (소리가 잠깐 나가는 것을 막는다).
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => setStarted(true), 150);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   const onChangeState = useCallback((state: string) => {
     if (state === "ended") {
@@ -56,12 +69,13 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
             height={height}
             width={width}
             videoId={item.youtubeId}
-            play={playing}
-            mute={!soundOn}
+            play={started && playing}
+            mute={ready ? !soundOn : soundOn}
             volume={100}
             initialPlayerParams={PLAYER_PARAMS}
             onChangeState={onChangeState}
             onError={onError}
+            onReady={onReady}
             forceAndroidAutoplay
             webViewStyle={styles.webview}
             webViewProps={{ androidLayerType: "hardware", allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
