@@ -42,30 +42,31 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 </style></head>
 <body><div id="player"></div>
 <script>
-var player, apiReady = false;
+var player, apiReady = false, apiFailed = false, wantPlay = true;
 function post(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o));}catch(_){}}
 function log(s){post({type:'log',data:String(s).slice(0,500)});}
 window.onerror=function(msg,src,line){log('onerror: '+msg+' @'+src+':'+line);};
 window.addEventListener('unhandledrejection',function(e){log('unhandledrejection: '+(e&&e.reason));});
 (function(){var ce=console.error;console.error=function(){try{log('console.error: '+Array.prototype.join.call(arguments,' '));}catch(_){}if(ce)ce.apply(console,arguments);};})();
 log('page href='+location.href+' origin='+location.origin+' referrer='+document.referrer+' ua='+navigator.userAgent);
-setTimeout(function(){if(!apiReady)log('iframe_api not ready after 15s');},15000);
+function apiFail(why){if(apiReady||apiFailed)return;apiFailed=true;log(why);post({type:'apiError'});}
+setTimeout(function(){apiFail('iframe_api not ready after 15s');},15000);
 window.cmd=function(c){
   if(!player||!player.playVideo)return;
-  if(c==='play')player.playVideo();
-  else if(c==='pause')player.pauseVideo();
+  if(c==='play'){wantPlay=true;player.playVideo();}
+  else if(c==='pause'){wantPlay=false;player.pauseVideo();}
   else if(c==='mute')player.mute();
   else if(c==='unmute'){player.unMute();player.setVolume(100);}
 };
 var forced=false;
-function forceMute(why){if(forced)return;forced=true;log('fallback to muted: '+why);player.mute();player.playVideo();post({type:'forcedMute'});}
+function forceMute(why){if(forced)return;forced=true;log('fallback to muted: '+why);player.mute();if(wantPlay)player.playVideo();post({type:'forcedMute'});}
 function onYouTubeIframeAPIReady(){
   apiReady = true;
   player=new YT.Player('player',{
     width:'100%',height:'100%',videoId:${id},
     playerVars:{origin:${origin},widget_referrer:${referrer},enablejsapi:1,autoplay:1,mute:${muteFlag},controls:0,playsinline:1,rel:0,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,loop:1,playlist:${id}},
     events:{
-      onReady:function(e){if(${muteFlag})e.target.mute();e.target.playVideo();post({type:'ready'});if(!${muteFlag})setTimeout(function(){var st=player.getPlayerState();if(st!==1&&st!==3)forceMute('not playing after 2.5s, state='+st);},2500);},
+      onReady:function(e){if(${muteFlag})e.target.mute();e.target.playVideo();post({type:'ready'});if(!${muteFlag})setTimeout(function(){if(!wantPlay)return;var st=player.getPlayerState();if(st!==1&&st!==3)forceMute('not playing after 2.5s, state='+st);},2500);},
       onStateChange:function(e){post({type:'state',data:e.data});},
       onAutoplayBlocked:function(){log('autoplay blocked');if(!${muteFlag})forceMute('autoplay blocked');},
       onError:function(e){log('player onError '+e.data);post({type:'error',data:Number(e.data)});}
@@ -73,7 +74,7 @@ function onYouTubeIframeAPIReady(){
   });
 }
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="log('failed to load iframe_api script')"></script>
+<script src="https://www.youtube.com/iframe_api" onerror="apiFail('failed to load iframe_api script')"></script>
 </body></html>`;
 }
 
@@ -82,6 +83,7 @@ export type PlayerMessage =
   | { type: "state"; data: number }
   | { type: "error"; data: number }
   | { type: "forcedMute" }
+  | { type: "apiError" }
   | { type: "log"; data: string };
 
 /** WebView onMessage 의 문자열을 해석한다. 형식이 아니면 null. */
@@ -90,6 +92,7 @@ export function parsePlayerMessage(raw: string): PlayerMessage | null {
     const m = JSON.parse(raw) as { type?: unknown; data?: unknown };
     if (m.type === "ready") return { type: "ready" };
     if (m.type === "forcedMute") return { type: "forcedMute" };
+    if (m.type === "apiError") return { type: "apiError" };
     if ((m.type === "state" || m.type === "error") && typeof m.data === "number" && Number.isFinite(m.data))
       return { type: m.type, data: m.data };
     if (m.type === "log" && typeof m.data === "string") return { type: "log", data: m.data };

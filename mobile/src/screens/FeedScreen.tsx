@@ -155,7 +155,7 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
       {state.status === "error" && (
         <Notice title={state.error ?? "영상을 불러오지 못했어요"}>
           <Button label="다시 시도" onPress={() => setAttempt((n) => n + 1)} />
-          <Button label="다른 감정 고르기" onPress={onBack} accent={colors.surfaceBorder} />
+          <Button label="다른 감정 고르기" onPress={onBack} accent={colors.surfaceBorder} labelColor={colors.text} />
         </Notice>
       )}
       {state.status === "empty" && (

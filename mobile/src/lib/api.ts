@@ -63,7 +63,8 @@ export async function fetchFeed(role: string, opts: FetchFeedOptions = {}): Prom
       try {
         const body = (await res.json()) as { message?: unknown };
         if (res.status === 400 && typeof body.message === "string") message = body.message;
-      } catch {
+      } catch (e) {
+        if (opts.signal?.aborted) throw e;
         // 본문이 JSON 이 아니면 기본 메시지를 쓴다.
       }
       throw new ApiError(message, res.status);

@@ -34,6 +34,8 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
     [item.youtubeId, onUnplayable],
   );
 
+  const onFailed = useCallback((message: string) => onUnplayable(item.youtubeId, message), [item.youtubeId, onUnplayable]);
+
   const meta = [item.channel, item.format].filter(Boolean).join(" · ");
   const showPlayer = active && blockedMessage === null;
 
@@ -41,7 +43,7 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
     <View style={{ width, height, backgroundColor: "#000" }}>
       {showPlayer ? (
         <>
-          <PlayerWebView youtubeId={item.youtubeId} width={width} height={height} playing={playing} muted={!soundOn} onError={onError} onForcedMute={onForcedMute} />
+          <PlayerWebView youtubeId={item.youtubeId} width={width} height={height} playing={playing} muted={!soundOn} onError={onError} onForcedMute={onForcedMute} onFailed={onFailed} />
           {/* 웹뷰가 터치를 가로채면 세로 스와이프가 FlatList 로 전달되지 않으므로 투명 레이어가 터치를 받고, 탭하면 일시정지/재생한다. */}
           <Pressable
             style={StyleSheet.absoluteFill}

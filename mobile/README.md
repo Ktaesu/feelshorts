@@ -13,7 +13,7 @@
 
 ## 실행
 
-사전 준비: Node 22 이상, Android Studio 에뮬레이터 또는 Android 폰, 로컬 백엔드(포트 8081).
+사전 준비: Node 22.13.0 이상의 22.x (Expo 58 요구 범위), Android Studio 에뮬레이터 또는 Android 폰, 로컬 백엔드(포트 8081).
 
 ```bash
 cd mobile

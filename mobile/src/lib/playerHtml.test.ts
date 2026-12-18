@@ -91,3 +91,79 @@ describe("소리 켠 시작", () => {
     expect(buildPlayerHtml("ydLxvb41A4s")).toContain("autoplay:1,mute:1");
   });
 });
+
+/** 페이지 스크립트를 가짜 window/YT 로 실행해 동작을 확인한다. */
+function runPage(startMuted: boolean) {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(buildPlayerHtml("ydLxvb41A4s", startMuted))?.[1] ?? "";
+  const posted: string[] = [];
+  const timers: { ms: number; fn: () => void }[] = [];
+  const calls: string[] = [];
+  let state = 5;
+  let events: Record<string, (e?: any) => void> = {};
+  const target = {
+    mute: () => calls.push("mute"),
+    unMute: () => calls.push("unMute"),
+    setVolume: () => {},
+    playVideo: () => calls.push("play"),
+    pauseVideo: () => {
+      calls.push("pause");
+      state = 2;
+    },
+    getPlayerState: () => state,
+  };
+  const win: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) }, addEventListener: () => {} };
+  const YT = {
+    Player: function (_id: string, opts: { events: Record<string, (e?: any) => void> }) {
+      events = opts.events;
+      return target;
+    },
+  };
+  const api = new Function(
+    "window", "document", "location", "navigator", "YT", "setTimeout", "console",
+    script + ";return {onApiReady:onYouTubeIframeAPIReady,apiFail:apiFail};",
+  )(win, { referrer: "" }, { href: "", origin: "" }, { userAgent: "" }, YT, (fn: () => void, ms: number) => timers.push({ ms, fn }), { error: () => {} });
+  const types = () => posted.map((m) => JSON.parse(m).type as string);
+  return { api, win, timers, calls, types, events: () => events, target };
+}
+
+describe("페이지 동작 (가짜 YT 로 실행)", () => {
+  it("소리 켠 시작에서 자동재생이 안 되면 음소거로 재생하고 forcedMute 를 보낸다", () => {
+    const t = runPage(false);
+    t.api.onApiReady();
+    t.events().onReady({ target: t.target });
+    t.timers.find((x) => x.ms === 2500)!.fn();
+    expect(t.calls).toEqual(["play", "mute", "play"]);
+    expect(t.types()).toContain("forcedMute");
+  });
+  it("2.5초 안에 사용자가 일시정지하면 대체 재생으로 다시 재생하지 않는다", () => {
+    const t = runPage(false);
+    t.api.onApiReady();
+    t.events().onReady({ target: t.target });
+    t.win.cmd("pause");
+    t.timers.find((x) => x.ms === 2500)!.fn();
+    expect(t.calls).toEqual(["play", "pause"]);
+    expect(t.types()).not.toContain("forcedMute");
+  });
+  it("일시정지 중 자동재생 차단 알림이 와도 재생하지 않고 음소거만 한다", () => {
+    const t = runPage(false);
+    t.api.onApiReady();
+    t.win.cmd("pause");
+    t.events().onAutoplayBlocked();
+    expect(t.calls).toEqual(["pause", "mute"]);
+  });
+  it("IFrame API 를 15초 안에 못 받으면 apiError 를 한 번만 보낸다", () => {
+    const t = runPage(true);
+    t.timers.find((x) => x.ms === 15000)!.fn();
+    t.api.apiFail("again");
+    expect(t.types().filter((x) => x === "apiError")).toHaveLength(1);
+  });
+  it("IFrame API 가 준비되면 15초 타이머는 오류를 보내지 않는다", () => {
+    const t = runPage(true);
+    t.api.onApiReady();
+    t.timers.find((x) => x.ms === 15000)!.fn();
+    expect(t.types()).not.toContain("apiError");
+  });
+  it("apiError 메시지를 해석한다", () => {
+    expect(parsePlayerMessage('{"type":"apiError"}')).toEqual({ type: "apiError" });
+  });
+});

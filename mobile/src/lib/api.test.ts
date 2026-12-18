@@ -58,6 +58,31 @@ describe("fetchFeed", () => {
     await expect(fetchFeed("웃음", { baseUrl: BASE, fetchImpl: f, signal: ac.signal })).rejects.toBe(abortErr);
   });
 
+  it("오류 응답 본문을 읽는 중 호출자가 취소해도 ApiError 로 바꾸지 않는다", async () => {
+    const ac = new AbortController();
+    const abortErr = new Error("aborted");
+    const f = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => {
+        ac.abort();
+        throw abortErr;
+      },
+    } as unknown as Response);
+    await expect(fetchFeed("웃음", { baseUrl: BASE, fetchImpl: f, signal: ac.signal })).rejects.toBe(abortErr);
+  });
+
+  it("취소가 아니면 본문이 JSON 이 아닌 오류 응답은 기본 메시지의 ApiError", async () => {
+    const f = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new Error("not json");
+      },
+    } as unknown as Response);
+    await expect(fetchFeed("웃음", { baseUrl: BASE, fetchImpl: f })).rejects.toMatchObject({ message: "영상을 불러오지 못했어요", status: 502 });
+  });
+
   it("시간 초과면 연결 실패 ApiError", async () => {
     jest.useFakeTimers();
     const f = jest.fn().mockImplementation(
