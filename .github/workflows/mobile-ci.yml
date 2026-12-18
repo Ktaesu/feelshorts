@@ -1,0 +1,36 @@
+name: Mobile CI
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ['mobile/**', '.github/workflows/mobile-ci.yml']
+  pull_request:
+    branches: [main, dev]
+    paths: ['mobile/**', '.github/workflows/mobile-ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # 번들 검증: Metro 가 Android 번들을 만들 수 있는지만 본다 (네이티브 빌드 아님).
+      - run: npx expo export --platform android
