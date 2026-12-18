@@ -20,6 +20,9 @@ interface Props {
   onForcedMute: () => void;
 }
 
+/** FeedScreen 상단 칩 줄의 높이(위 여백 제외): 칩 + 아래 패딩. 플레이어는 이 줄 아래에서 시작한다. */
+export const HEADER_ROW_HEIGHT = 52;
+
 /** 활성일 때만 플레이어를 마운트한다. 비활성이 되면 언마운트되어 재생이 멈춘다. */
 export function FeedItemView({ item, width, height, active, soundOn, blockedMessage, hasNext, onUnplayable, onNext, onForcedMute }: Props) {
   const insets = useSafeAreaInsets();
@@ -36,14 +39,19 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
 
   const onFailed = useCallback((message: string) => onUnplayable(item.youtubeId, message), [item.youtubeId, onUnplayable]);
 
+  // 플레이어를 화면 전체로 그리면 YouTube 가 영상 위에 그리는 UI(Shorts 로고, 채널·좋아요·공유 등)가
+  // 상태바·내비게이션 바 밑에 깔려 보이지도 눌리지도 않는다. 그래서 칩 줄 아래부터 내비게이션 바 위까지만 쓴다.
+  const playerTop = insets.top + HEADER_ROW_HEIGHT;
+  const playerHeight = Math.max(0, height - playerTop - insets.bottom);
+
   const meta = [item.channel, item.format].filter(Boolean).join(" · ");
   const showPlayer = active && blockedMessage === null;
 
   return (
     <View style={{ width, height, backgroundColor: "#000" }}>
       {showPlayer ? (
-        <>
-          <PlayerWebView youtubeId={item.youtubeId} width={width} height={height} playing={playing} muted={!soundOn} onError={onError} onForcedMute={onForcedMute} onFailed={onFailed} />
+        <View style={{ position: "absolute", top: playerTop, left: 0, width, height: playerHeight }}>
+          <PlayerWebView youtubeId={item.youtubeId} width={width} height={playerHeight} playing={playing} muted={!soundOn} onError={onError} onForcedMute={onForcedMute} onFailed={onFailed} />
           {/* 웹뷰가 터치를 가로채면 세로 스와이프가 FlatList 로 전달되지 않으므로 투명 레이어가 터치를 받고, 탭하면 일시정지/재생한다. */}
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -56,7 +64,7 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
               <Text style={styles.pauseText}>▶</Text>
             </View>
           )}
-        </>
+        </View>
       ) : blockedMessage !== null ? (
         <View style={styles.blocked}>
           <Text style={styles.blockedTitle}>{blockedMessage}</Text>
