@@ -44,7 +44,6 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
   const playerTop = insets.top + HEADER_ROW_HEIGHT;
   const playerHeight = Math.max(0, height - playerTop - insets.bottom);
 
-  const meta = [item.channel, item.format].filter(Boolean).join(" · ");
   const showPlayer = active && blockedMessage === null;
 
   return (
@@ -72,17 +71,6 @@ export function FeedItemView({ item, width, height, active, soundOn, blockedMess
           {hasNext && <Button label="바로 다음 영상" onPress={onNext} />}
         </View>
       ) : null}
-
-      <View style={[styles.caption, { paddingBottom: insets.bottom + 28 }]} pointerEvents="none">
-        <Text style={styles.title} numberOfLines={2}>
-          {item.title}
-        </Text>
-        {meta ? (
-          <Text style={styles.meta} numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -93,15 +81,4 @@ const styles = StyleSheet.create({
   blocked: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", padding: 32, gap: 12 },
   blockedTitle: { color: colors.text, fontSize: 18, fontWeight: "700", textAlign: "center" },
   blockedBody: { color: colors.textDim, fontSize: 14, textAlign: "center", marginBottom: 12 },
-  caption: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 20,
-    paddingTop: 48,
-    backgroundColor: "rgba(0,0,0,0.35)",
-  },
-  title: { color: colors.text, fontSize: 17, fontWeight: "700", lineHeight: 24 },
-  meta: { color: colors.textDim, fontSize: 13, marginTop: 4 },
 });
