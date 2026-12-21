@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * YouTube Data API v3 (search.list, playlistItems.list, videos.list).
+ * YouTube Data API v3 (search.list, playlistItems.list, videos.list, commentThreads.list).
  *
  * <ul>
  *   <li>API 키는 요청 헤더(x-goog-api-key)로만 보낸다. URL 에 넣으면 예외 메시지나 로그에 키가 남을 수 있다.
@@ -107,6 +107,27 @@ public class HttpYouTubeApi implements YouTubeApi {
         return videos;
     }
 
+    @Override
+    public List<YouTubeComment> fetchComments(String videoId, int maxResults) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("part", "snippet");
+        params.put("videoId", videoId);
+        params.put("order", "relevance");
+        params.put("textFormat", "plainText");
+        params.put("maxResults", String.valueOf(Math.max(1, Math.min(100, maxResults))));
+        JsonNode root = get("commentThreads", params, props.quota().listCost());
+        List<YouTubeComment> comments = new ArrayList<>();
+        for (JsonNode item : root.path("items")) {
+            JsonNode c = item.path("snippet").path("topLevelComment").path("snippet");
+            String text = text(c.path("textDisplay"));
+            if (text == null || text.isBlank()) continue;
+            Long likes = number(c.path("likeCount"));
+            comments.add(new YouTubeComment(
+                    text(c.path("authorDisplayName")), text, likes == null ? 0 : likes, text(c.path("publishedAt"))));
+        }
+        return comments;
+    }
+
     private YouTubeVideo parseVideo(JsonNode item) {
         String id = text(item.path("id"));
         if (id == null) return null;
@@ -178,6 +199,9 @@ public class HttpYouTubeApi implements YouTubeApi {
                         ledger.markExhausted(reservedDay);
                         log.error("YouTube 쿼터 소진 응답 ({}): 오늘은 더 호출하지 않는다", path);
                         throw new QuotaExhaustedException("YouTube 가 쿼터 소진을 알렸다 (" + path + ", " + reason + ")");
+                    }
+                    if (status == 403 && "commentsDisabled".equals(reason)) {
+                        throw new CommentsDisabledException("댓글이 꺼진 영상 (" + path + ")");
                     }
                     if (!isRetryable(status, reason)) {
                         throw new YouTubeApiException("YouTube API 오류: " + path + " HTTP " + status

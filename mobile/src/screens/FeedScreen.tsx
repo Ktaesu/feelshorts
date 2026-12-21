@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { ActivityIndicator, BackHandler, FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../components/Button";
+import { CommentsSheet } from "../components/CommentsSheet";
 import { FeedItemView } from "../components/FeedItemView";
 import { Notice } from "../components/Notice";
 import { PAGE_SIZE } from "../config";
@@ -12,6 +13,8 @@ import type { RoleId } from "../lib/roles";
 import { colors } from "../theme";
 
 const SKIP_DELAY_MS = 1200;
+/** 댓글 버튼의 아래쪽 위치(내비게이션 바 위 기준). YouTube 가 그리는 좋아요 버튼 바로 위쯤이 되게 잡은 값이라 폰에서 보고 맞춘다. */
+const COMMENT_BUTTON_BOTTOM = 142;
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 } as const;
 
 type Row = { kind: "video"; item: FeedItem } | { kind: "end" };
@@ -27,6 +30,7 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
   const [blocked, setBlocked] = useState<ReadonlyMap<string, string>>(new Map());
   const [soundOn, setSoundOn] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const list = useRef<FlatList<Row>>(null);
   const controller = useRef<AbortController | null>(null);
@@ -73,6 +77,8 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
   }, [state, activeIndex, loadMore]);
 
   const rows = useMemo<Row[]>(() => [...state.items.map((item) => ({ kind: "video", item }) as Row), { kind: "end" }], [state.items]);
+  const activeRow = rows[activeIndex];
+  const activeVideoId = activeRow && activeRow.kind === "video" ? activeRow.item.youtubeId : null;
   const count = state.items.length;
 
   const scrollToIndex = useCallback((index: number) => {
@@ -200,6 +206,29 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
           <Text style={styles.chipText}>{soundOn ? "소리 끄기" : "소리 켜기"}</Text>
         </Pressable>
       </View>
+
+      {/* 화면 오른쪽 세로줄(YouTube 가 영상 안에 그리는 좋아요·공유 버튼 줄)의 위쪽에 댓글 버튼을 둔다. */}
+      {activeVideoId ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="댓글 보기"
+          onPress={() => setCommentsOpen(true)}
+          style={[styles.commentButton, { bottom: insets.bottom + COMMENT_BUTTON_BOTTOM }]}
+          hitSlop={8}
+        >
+          <View style={styles.bubble}>
+            <View style={styles.bubbleTail} />
+            <View style={styles.bubbleDots}>
+              <View style={styles.dot} />
+              <View style={styles.dot} />
+              <View style={styles.dot} />
+            </View>
+          </View>
+          <Text style={styles.commentLabel}>댓글</Text>
+        </Pressable>
+      ) : null}
+
+      <CommentsSheet visible={commentsOpen} youtubeId={activeVideoId} onClose={() => setCommentsOpen(false)} />
     </View>
   );
 }
@@ -217,6 +246,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
+  commentButton: { position: "absolute", right: 4, width: 56, alignItems: "center", gap: 4 },
+  bubble: { width: 30, height: 26, borderWidth: 2.5, borderColor: colors.text, borderRadius: 9, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  bubbleTail: { position: "absolute", bottom: -7, left: 6, width: 9, height: 9, borderColor: colors.text, borderLeftWidth: 2.5, borderBottomWidth: 2.5, transform: [{ rotate: "-45deg" }, { skewX: "10deg" }] },
+  bubbleDots: { flexDirection: "row", gap: 3 },
+  dot: { width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: colors.text },
+  commentLabel: { color: colors.text, fontSize: 12, fontWeight: "600", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 6 },
   chip: { backgroundColor: colors.scrim, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
   chipText: { color: colors.text, fontSize: 14, fontWeight: "600" },
   role: { color: colors.text, fontSize: 15, fontWeight: "700", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 6 },
