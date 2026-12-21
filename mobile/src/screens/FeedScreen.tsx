@@ -79,6 +79,11 @@ export function FeedScreen({ role, onBack }: { role: RoleId; onBack: () => void 
   const rows = useMemo<Row[]>(() => [...state.items.map((item) => ({ kind: "video", item }) as Row), { kind: "end" }], [state.items]);
   const activeRow = rows[activeIndex];
   const activeVideoId = activeRow && activeRow.kind === "video" ? activeRow.item.youtubeId : null;
+
+  // 활성 영상이 없어지면(끝 행으로 넘어가는 등) 열려 있던 댓글 시트도 닫는다.
+  useEffect(() => {
+    if (!activeVideoId) setCommentsOpen(false);
+  }, [activeVideoId]);
   const count = state.items.length;
 
   const scrollToIndex = useCallback((index: number) => {
