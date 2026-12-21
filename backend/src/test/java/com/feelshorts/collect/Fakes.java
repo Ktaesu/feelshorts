@@ -27,6 +27,10 @@ final class Fakes {
         final List<List<String>> fetchCalls = new ArrayList<>();
         /** 이 검색어를 부르면 던질 예외. */
         final Map<String, RuntimeException> searchFailures = new HashMap<>();
+        final List<String> commentCalls = new ArrayList<>();
+        final Map<String, List<YouTubeComment>> comments = new HashMap<>();
+        /** 이 영상의 댓글을 부르면 던질 예외. */
+        final Map<String, RuntimeException> commentFailures = new HashMap<>();
         QuotaLedger ledger; // 쿼터를 흉내 내려면 연결한다 (실제 클라이언트가 하는 일)
 
         FakeApi video(YouTubeVideo v) {
@@ -53,6 +57,14 @@ final class Fakes {
             playlistCalls.add(playlistId);
             if (ledger != null && !ledger.tryReserve(1)) throw new QuotaExhaustedException("예산 소진");
             return playlistResults.getOrDefault(playlistId, List.of());
+        }
+
+        @Override
+        public List<YouTubeComment> fetchComments(String videoId, int maxResults) {
+            commentCalls.add(videoId);
+            RuntimeException failure = commentFailures.get(videoId);
+            if (failure != null) throw failure;
+            return comments.getOrDefault(videoId, List.of());
         }
 
         @Override

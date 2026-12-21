@@ -13,4 +13,10 @@ public interface YouTubeApi {
 
     /** videos.list (id 50개까지 1유닛). 응답에 없는 id(삭제·비공개)는 결과에서 빠진다. */
     List<YouTubeVideo> fetchVideos(List<String> ids);
+
+    /**
+     * commentThreads.list (1유닛). 인기순 최상위 댓글 첫 페이지(최대 maxResults 개).
+     * 댓글이 꺼진 영상이면 {@link CommentsDisabledException}.
+     */
+    List<YouTubeComment> fetchComments(String videoId, int maxResults);
 }

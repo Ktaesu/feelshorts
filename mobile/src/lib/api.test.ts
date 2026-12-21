@@ -1,4 +1,4 @@
-import { ApiError, fetchFeed } from "./api";
+import { ApiError, fetchComments, fetchFeed } from "./api";
 
 const BASE = "http://host:8081";
 const page = { items: [{ youtubeId: "abc", title: "t", channel: "c", duration: 30, role: "웃음", format: "예능" }], nextCursor: "next" };
@@ -96,3 +96,40 @@ describe("fetchFeed", () => {
     jest.useRealTimers();
   });
 });
+
+describe("fetchComments", () => {
+  it("youtubeId 를 인코딩해 호출하고 댓글을 돌려준다", async () => {
+    const f = jest.fn().mockResolvedValue(
+      res({ items: [{ author: "@a", text: "t", likeCount: 3, publishedAt: "2026-12-01T00:00:00Z" }], disabled: false }),
+    );
+    const out = await fetchComments("abc_DEF-123", { baseUrl: BASE, fetchImpl: f });
+    const url = new URL(f.mock.calls[0][0]);
+    expect(url.origin + url.pathname).toBe("http://host:8081/api/comments");
+    expect(url.searchParams.get("youtubeId")).toBe("abc_DEF-123");
+    expect(out).toEqual({ items: [{ author: "@a", text: "t", likeCount: 3, publishedAt: "2026-12-01T00:00:00Z" }], disabled: false });
+  });
+
+  it("댓글이 꺼진 영상은 disabled", async () => {
+    const f = jest.fn().mockResolvedValue(res({ items: [], disabled: true }));
+    expect(await fetchComments("abc", { baseUrl: BASE, fetchImpl: f })).toEqual({ items: [], disabled: true });
+  });
+
+  it("disabled 가 없으면 false 로 본다", async () => {
+    const f = jest.fn().mockResolvedValue(res({ items: [] }));
+    expect((await fetchComments("abc", { baseUrl: BASE, fetchImpl: f })).disabled).toBe(false);
+  });
+
+  it("404/503/그 밖의 오류마다 안내 문구가 다르다", async () => {
+    const msg = async (status: number) =>
+      fetchComments("abc", { baseUrl: BASE, fetchImpl: jest.fn().mockResolvedValue(res({ message: "서버 문구" }, status)) }).catch((e) => e);
+    expect(await msg(404)).toMatchObject({ message: "이 영상의 댓글은 볼 수 없어요", status: 404 });
+    expect((await msg(503)).message).toContain("잠시 뒤 다시 시도");
+    expect(await msg(502)).toMatchObject({ message: "댓글을 불러오지 못했어요", status: 502 });
+  });
+
+  it("형식이 틀린 응답과 네트워크 오류", async () => {
+    await expect(fetchComments("abc", { baseUrl: BASE, fetchImpl: jest.fn().mockResolvedValue(res({})) })).rejects.toThrow("응답 형식이 올바르지 않아요");
+    await expect(fetchComments("abc", { baseUrl: BASE, fetchImpl: jest.fn().mockRejectedValue(new Error("net")) })).rejects.toBeInstanceOf(ApiError);
+  });
+});
+

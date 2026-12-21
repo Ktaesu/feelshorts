@@ -79,6 +79,38 @@ class HttpYouTubeApiTest {
     }
 
     @Test
+    void fetchCommentsParsesTopLevelCommentsAndKeepsKeyInHeader() {
+        responder = n -> new Object[] {200, """
+                {"items":[
+                  {"snippet":{"topLevelComment":{"snippet":{"authorDisplayName":"@하나","textDisplay":"너무 슬퍼요\\n눈물 나요",
+                      "likeCount":12,"publishedAt":"2026-12-01T03:00:00Z"}}}},
+                  {"snippet":{"topLevelComment":{"snippet":{"authorDisplayName":"둘","textDisplay":"  ","likeCount":1}}}},
+                  {"snippet":{"topLevelComment":{"snippet":{"textDisplay":"작성자 없음"}}}}]}"""};
+
+        List<YouTubeComment> comments = api().fetchComments("vid12345678", 20);
+
+        assertThat(comments).hasSize(2); // 빈 본문은 버린다
+        assertThat(comments.get(0)).isEqualTo(new YouTubeComment("@하나", "너무 슬퍼요\n눈물 나요", 12, "2026-12-01T03:00:00Z"));
+        assertThat(comments.get(1).author()).isNull();
+        assertThat(comments.get(1).likeCount()).isZero();
+        String uri = URLDecoder.decode(requestUris.get(0), StandardCharsets.UTF_8);
+        assertThat(uri).contains("/commentThreads?").contains("videoId=vid12345678").contains("order=relevance")
+                .contains("textFormat=plainText").contains("maxResults=20").doesNotContain(KEY);
+        assertThat(keyHeaders.get(0)).isEqualTo(KEY);
+        assertThat(ledger.usedToday()).isEqualTo(1);
+    }
+
+    @Test
+    void fetchCommentsOnDisabledVideoThrowsCommentsDisabledWithoutRetry() {
+        responder = n -> new Object[] {403, error(403, "commentsDisabled")};
+
+        assertThatThrownBy(() -> api().fetchComments("vid12345678", 20)).isInstanceOf(CommentsDisabledException.class);
+
+        assertThat(requestUris).hasSize(1);
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
     void searchSendsExpectedParamsAndKeyOnlyInHeader() {
         responder = n -> new Object[] {200, """
                 {"items":[{"id":{"kind":"youtube#video","videoId":"abc"}},{"id":{"videoId":"def"}},
