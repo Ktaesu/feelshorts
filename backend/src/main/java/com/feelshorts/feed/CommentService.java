@@ -10,9 +10,12 @@ import com.feelshorts.feed.CommentDtos.CommentPage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +45,7 @@ public class CommentService {
     private final YouTubeApi api;
     private final Clock clock;
     private final Map<String, Cached> cache = new LinkedHashMap<>();
+    private final Map<String, CompletableFuture<CommentPage>> inFlight = new HashMap<>();
 
     public CommentService(JdbcTemplate jdbc, YouTubeApi api, Clock clock) {
         this.jdbc = jdbc;
@@ -61,15 +65,39 @@ public class CommentService {
             Cached hit = cache.get(youtubeId);
             if (hit != null && hit.expiresAt().isAfter(now)) return hit.page();
         }
-        CommentPage page = load(youtubeId);
+        // 같은 영상의 진행 중 요청은 하나만 YouTube 에 보내고 결과를 나눠 쓴다(쿼터 중복 소비 방지).
+        CompletableFuture<CommentPage> mine = new CompletableFuture<>();
+        CompletableFuture<CommentPage> running;
         synchronized (cache) {
-            cache.remove(youtubeId);
-            cache.put(youtubeId, new Cached(page, now.plus(Duration.ofHours(TTL_HOURS))));
-            while (cache.size() > MAX_ENTRIES) {
-                cache.remove(cache.keySet().iterator().next());
+            running = inFlight.putIfAbsent(youtubeId, mine);
+        }
+        if (running != null) {
+            try {
+                return running.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException re) throw re;
+                throw e;
             }
         }
-        return page;
+        try {
+            CommentPage page = load(youtubeId);
+            synchronized (cache) {
+                cache.remove(youtubeId);
+                cache.put(youtubeId, new Cached(page, now.plus(Duration.ofHours(TTL_HOURS))));
+                while (cache.size() > MAX_ENTRIES) {
+                    cache.remove(cache.keySet().iterator().next());
+                }
+            }
+            mine.complete(page);
+            return page;
+        } catch (RuntimeException e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            synchronized (cache) {
+                inFlight.remove(youtubeId);
+            }
+        }
     }
 
     private CommentPage load(String youtubeId) {

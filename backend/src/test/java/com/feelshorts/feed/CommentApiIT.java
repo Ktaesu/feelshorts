@@ -19,6 +19,11 @@ import com.feelshorts.collect.YouTubeComment;
 import com.feelshorts.video.Video;
 import com.feelshorts.video.VideoRepository;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,6 +113,34 @@ class CommentApiIT {
         call("cache0001", 200);
 
         verify(youtube, times(1)).fetchComments(eq("cache0001"), anyInt());
+    }
+
+    @Test
+    void 같은_영상의_동시_요청은_YouTube_호출을_나눠_쓴다() throws Exception {
+        save("conc00001", "approved", v -> { });
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(youtube.fetchComments(eq("conc00001"), anyInt())).thenAnswer(inv -> {
+            entered.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return List.of(new YouTubeComment("a", "b", 1, null));
+        });
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<JsonNode> first = pool.submit(() -> call("conc00001", 200));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<JsonNode> second = pool.submit(() -> call("conc00001", 200));
+            Thread.sleep(300); // 두 번째 요청이 진행 중인 첫 요청에 합류할 시간
+            release.countDown();
+
+            assertThat(first.get(10, TimeUnit.SECONDS).get("items")).hasSize(1);
+            assertThat(second.get(10, TimeUnit.SECONDS).get("items")).hasSize(1);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+        verify(youtube, times(1)).fetchComments(eq("conc00001"), anyInt());
     }
 
     @Test
