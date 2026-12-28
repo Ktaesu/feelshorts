@@ -134,8 +134,13 @@ class CommentApiIT {
             Thread.sleep(300); // 두 번째 요청이 진행 중인 첫 요청에 합류할 시간
             release.countDown();
 
-            assertThat(first.get(10, TimeUnit.SECONDS).get("items")).hasSize(1);
-            assertThat(second.get(10, TimeUnit.SECONDS).get("items")).hasSize(1);
+            for (Future<JsonNode> f : List.of(first, second)) {
+                JsonNode items = f.get(10, TimeUnit.SECONDS).get("items");
+                assertThat(items).hasSize(1);
+                assertThat(items.get(0).get("author").asString()).isEqualTo("a");
+                assertThat(items.get(0).get("text").asString()).isEqualTo("b");
+                assertThat(items.get(0).get("likeCount").asLong()).isEqualTo(1);
+            }
         } finally {
             release.countDown();
             pool.shutdownNow();

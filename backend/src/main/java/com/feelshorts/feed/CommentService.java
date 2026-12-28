@@ -61,14 +61,13 @@ public class CommentService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "영상을 찾을 수 없다");
         }
         Instant now = clock.instant();
-        synchronized (cache) {
-            Cached hit = cache.get(youtubeId);
-            if (hit != null && hit.expiresAt().isAfter(now)) return hit.page();
-        }
         // 같은 영상의 진행 중 요청은 하나만 YouTube 에 보내고 결과를 나눠 쓴다(쿼터 중복 소비 방지).
+        // 캐시 확인과 진행 중 요청 등록은 한 잠금 안에서 해야 그 사이에 끝난 요청의 결과를 놓치지 않는다.
         CompletableFuture<CommentPage> mine = new CompletableFuture<>();
         CompletableFuture<CommentPage> running;
         synchronized (cache) {
+            Cached hit = cache.get(youtubeId);
+            if (hit != null && hit.expiresAt().isAfter(now)) return hit.page();
             running = inFlight.putIfAbsent(youtubeId, mine);
         }
         if (running != null) {
